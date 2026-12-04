@@ -13,7 +13,7 @@ Questo repository contiene **Windhawk Control Panel Restorer**, un'applicazione 
 
 ## Funzionalità principali
 
-- **Tutte le applet in un unico posto:** Il catalogo raccoglie 15 mod per il ripristino del Pannello di controllo e 3 mod opzionali in stile Windows 7, escluse automaticamente dai preset rapidi.
+- **Tutte le applet in un unico posto:** Il catalogo raccoglie 16 mod per il ripristino del Pannello di controllo e 3 mod opzionali in stile Windows 7, escluse automaticamente dai preset rapidi.
 - **Interfaccia nativa in stile Windows 7:** Il software è scritto in C++17 Win32 puro senza dipendenze esterne e renderizza tutte le icone Aero di Windows 7 tramite GDI+.
 - **Backup automatico e modifiche reversibili:** Il programma salva un backup della configurazione di Windhawk prima di applicare le modifiche, mostra in anteprima i comandi esatti di `windhawk-cli.exe` e consente di esportare script `.ps1` o `.cmd`.
 - **Controlli di compatibilità integrati:** L'interfaccia segnala eventuali conflitti noti (come mod sovrapposte o limiti su Windows Server) e mostra avvisi chiari quando una mod richiede accorgimenti particolari.
@@ -72,7 +72,7 @@ La finestra principale rileva automaticamente Windhawk 2.0, mostra stato e descr
 
 ## Mod incluse
 
-### Applet del Pannello di controllo (15)
+### Applet del Pannello di controllo (16)
 
 | Funzione | ID mod Windhawk | Descrizione |
 | :--- | :--- | :--- |
@@ -88,6 +88,7 @@ La finestra principale rileva automaticamente Windhawk 2.0, mostra stato e descr
 | Impostazioni posizione | `win81-location-settings-restorer` | Ripristina l'applet classica per le impostazioni di posizione. |
 | Dispositivi biometrici | `win7-biometric-devices-restorer` | Ripristina la pagina classica dei dispositivi biometrici. |
 | Programmi predefiniti | `win7-default-programs-applet-restorer` | Ripristina la finestra classica per app predefinite e associazioni file. |
+| Proprietà barra delle applicazioni e menu Start | `classic-taskbar-properties` | Ricrea la classica finestra di Windows 7 con le schede Barra delle applicazioni, Menu Start e Barre degli strumenti. |
 | Sblocca pagine Pannello di controllo | `control-panel-revival` | Impedisce il reindirizzamento dei link classici verso le Impostazioni moderne. |
 | Schermata "Attendere" classica | `win7-please-wait-restorer` | Ripristina la schermata di attesa classica al cambio tema o colore. |
 | Reindirizza Impostazioni al Pannello di controllo | `settings-to-control-panel` | Reindirizza le pagine supportate delle Impostazioni moderne verso il Pannello di controllo classico. |

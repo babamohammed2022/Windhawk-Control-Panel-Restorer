@@ -192,7 +192,7 @@ if [[ -n "${WID2}" ]]; then
     sleep 0.8
     capture_window "${ART_DIR}/07_optional_mods_it.png"
 
-    # Click "Tutte (18)" (x=95, y=147) and jump to bottom (End) to show lower core + optional GDI+ icons
+    # Click "Tutte (19)" (x=95, y=147) and jump to bottom (End) to show lower core + optional GDI+ icons
     xdotool mousemove --window "${WID2}" 95 147 click 1
     sleep 0.5
     xdotool mousemove --window "${WID2}" 410 310 click 1

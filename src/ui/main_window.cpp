@@ -1251,8 +1251,8 @@ void MainWindow::paint_chrome(HDC hdc, int cw, int ch) {
                 detail = "v" + ver + " · " +
                          (install_.portable ? tr(lang_, "Portatile", "Portable") : tr(lang_, "Standard (Admin)", "Standard (Admin)")) +
                          " · " + std::to_string(cat_inst) + "/" + std::to_string(catalog::get_catalog().size()) + " " +
-                         tr(lang_, "funzioni installate (15 applet + 3 opzionali).",
-                                   "features installed (15 applets + 3 optional).");
+                         tr(lang_, "funzioni installate (16 applet + 3 opzionali).",
+                                   "features installed (16 applets + 3 optional).");
             }
             if (!last_mod_list_err_.empty()) detail = last_mod_list_err_;
         } else if (!host_.is_win10_or_newer()) {

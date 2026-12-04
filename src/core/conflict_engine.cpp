@@ -152,7 +152,7 @@ AnalysisReport analyze_selection(
         }
     }
 
-    // 4. Pairwise overlap checks between our 15 catalog mods
+    // 4. Pairwise overlap checks between our 16 catalog mods
     if (in_effective("control-panel-revival") && in_effective("settings-to-control-panel")) {
         push_diag(r, {
             Severity::Warning,
@@ -209,6 +209,18 @@ AnalysisReport analyze_selection(
             it ? "Coesistenza Gruppo Home (CLSID condiviso)" : "HomeGroup coexistence (shared CLSID)",
             it ? "Entrambe gestiscono il CLSID di Gruppo Home ({67CA7650-...}). Nelle versioni recenti la duplicazione è evitata automaticamente (e HomeGroup è disattivo di default in Legacy Applet Restorer); in caso di voci doppie aggiorna Legacy Applet Restorer o disattiva la sua opzione HomeGroup."
                : "Both define the HomeGroup CLSID ({67CA7650-...}). Recent versions auto-yield to prevent duplicates (and HomeGroup is disabled by default in Legacy Applet Restorer); if duplicates appear, update it or disable its HomeGroup option.",
+            ""
+        });
+    }
+
+    if (in_effective("classic-taskbar-properties") && in_effective("settings-to-control-panel")) {
+        push_diag(r, {
+            Severity::Info,
+            "OVERLAP_TASKBAR_SETTINGS",
+            {"classic-taskbar-properties", "settings-to-control-panel"},
+            it ? "Nota redirect Barra delle applicazioni (ms-settings:taskbar)" : "Taskbar redirect note (ms-settings:taskbar)",
+            it ? "Entrambe le mod possono intercettare ms-settings:taskbar dentro explorer.exe. Se desideri usare la finestra classica di \"classic-taskbar-properties\", verifica che \"settings-to-control-panel\" non la reindirizzi altrove."
+               : "Both mods can intercept ms-settings:taskbar inside explorer.exe. If you want the classic dialog from \"classic-taskbar-properties\", verify that \"settings-to-control-panel\" does not redirect it elsewhere.",
             ""
         });
     }

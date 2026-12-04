@@ -946,14 +946,14 @@ void show_about_dialog(HWND owner, const Theme& th, i18n::Lang lang,
 
             std::ostringstream ss;
             ss << tr(lang,
-                "Applicazione nativa Win32 (icone renderizzate con GDI+) che semplifica l'installazione e la gestione di 15 mod Windhawk per il ripristino delle applet classiche del Pannello di controllo, più 3 mod opzionali stile Windows 7 (Flyout Rete, Centro operativo, UAC).\n\n"
+                "Applicazione nativa Win32 (icone renderizzate con GDI+) che semplifica l'installazione e la gestione di 16 mod Windhawk per il ripristino delle applet classiche del Pannello di controllo, più 3 mod opzionali stile Windows 7 (Flyout Rete, Centro operativo, UAC).\n\n"
                 "Principi di sicurezza:\n"
                 "• Usa esclusivamente la CLI ufficiale windhawk-cli.exe (nessuna modifica diretta a file di sistema o registro).\n"
                 "• Contratto CLI verificato sui sorgenti ufficiali ramensoftware/windhawk 2.0.0-beta.1 (2026-11-28, schemaVersion 1, codici di uscita 0–17).\n"
                 "• Non sovrascrive mod o configurazioni esistenti senza conferma esplicita.\n"
                 "• Download installer Windhawk 2.0 bloccato su host ufficiali GitHub con verifica SHA-256 (CNG) e controllo Authenticode.\n"
                 "• Progetto open-source indipendente (licenza MIT), non affiliato ufficialmente a Windhawk / ramensoftware o Microsoft.\n\n",
-                "Native Win32 application (GDI+-rendered icons) simplifying installation and management of 15 Windhawk mods that restore classic Control Panel applets, plus 3 optional Windows 7 recreation mods (Network Flyout, Action Center, UAC).\n\n"
+                "Native Win32 application (GDI+-rendered icons) simplifying installation and management of 16 Windhawk mods that restore classic Control Panel applets, plus 3 optional Windows 7 recreation mods (Network Flyout, Action Center, UAC).\n\n"
                 "Safety principles:\n"
                 "• Uses exclusively the official windhawk-cli.exe (no direct system file or registry edits).\n"
                 "• CLI contract verified against official ramensoftware/windhawk 2.0.0-beta.1 source code (2026-11-28, schemaVersion 1, exit codes 0–17).\n"

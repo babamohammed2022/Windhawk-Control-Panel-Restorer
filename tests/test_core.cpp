@@ -33,8 +33,8 @@ void check(bool cond, const char* expr, const char* file, int line) {
 
 void test_catalog_completeness() {
     const auto& cat = cpl::catalog::get_catalog();
-    EXPECT(cat.size() == 18);
-    EXPECT(cpl::catalog::core_catalog_count() == 15);
+    EXPECT(cat.size() == 19);
+    EXPECT(cpl::catalog::core_catalog_count() == 16);
     EXPECT(cpl::catalog::optional_catalog_count() == 3);
 
     const std::vector<std::string> expected_ids = {
@@ -50,6 +50,7 @@ void test_catalog_completeness() {
         "win81-location-settings-restorer",
         "win7-biometric-devices-restorer",
         "win7-default-programs-applet-restorer",
+        "classic-taskbar-properties",
         "control-panel-revival",
         "win7-please-wait-restorer",
         "settings-to-control-panel",
@@ -88,6 +89,11 @@ void test_catalog_completeness() {
     EXPECT(dp && dp->persistent_user_changes);
     const auto* loc = cpl::catalog::find_mod("win81-location-settings-restorer");
     EXPECT(loc && loc->persistent_user_changes);
+    const auto* tb = cpl::catalog::find_mod("classic-taskbar-properties");
+    EXPECT(tb && !tb->optional_extra && tb->preset_safe && !tb->downloads_ms_symbols);
+    EXPECT(tb && tb->category == cpl::catalog::Category::ClassicApplet);
+    EXPECT(tb && tb->arch == cpl::catalog::ArchSupport::Any64);
+    EXPECT(tb && tb->direct_launch_cmd == "ms-settings:taskbar");
 
     // Spot-check the 3 optional Windows 7 recreation mods
     const auto* net_fly = cpl::catalog::find_mod("win7-network-flyout-recreation");
@@ -253,6 +259,16 @@ void test_conflict_engine() {
         if (d.suggested_add_mod_id == "control-panel-revival") found_companion = true;
     }
     EXPECT(found_companion);
+
+    // 2b. Taskbar redirect info note when pairing classic-taskbar-properties with settings-to-control-panel
+    auto rep_tb = cpl::conflicts::analyze_selection(
+        {"classic-taskbar-properties", "settings-to-control-panel"},
+        inst, host_w11, cpl::i18n::Lang::IT);
+    bool found_tb_note = false;
+    for (const auto& d : rep_tb.items) {
+        if (d.code == "OVERLAP_TASKBAR_SETTINGS") found_tb_note = true;
+    }
+    EXPECT(found_tb_note);
 
     // 3. ARM64 incompatibility on x64-only mod + Windows Server check on intl mod
     cpl::conflicts::HostEnvironment host_arm_srv = host_w11;

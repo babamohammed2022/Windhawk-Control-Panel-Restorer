@@ -54,14 +54,14 @@ struct ModEntry {
     i18n::BiText skins_settings_note;
     i18n::BiText special_caution;   // Specific caveat (svchost, UserChoice, no crash guard, cosmetic)
 
-    bool optional_extra = false;              // Optional companion recreation (outside core 15 CPL list / presets)
+    bool optional_extra = false;              // Optional companion recreation (outside core 16 CPL list / presets)
     bool requires_consent_inclusion = false;  // Needs consent.exe in Windhawk process inclusion list
 };
 
-// Returns all 18 verified Windhawk mods (15 core Control Panel mods + 3 optional Win7 recreations).
+// Returns all 19 verified Windhawk mods (16 core Control Panel mods + 3 optional Win7 recreations).
 const std::vector<ModEntry>& get_catalog();
 
-// Counts core Control Panel mods (15) vs optional recreation mods (3).
+// Counts core Control Panel mods (16) vs optional recreation mods (3).
 size_t core_catalog_count();
 size_t optional_catalog_count();
 

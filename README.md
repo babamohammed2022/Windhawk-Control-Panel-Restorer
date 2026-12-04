@@ -13,7 +13,7 @@ This repository contains **Windhawk Control Panel Restorer**, a lightweight desk
 
 ## Key Features
 
-- **Classic applets in one place:** The catalog includes 15 Control Panel restoration mods alongside 3 optional Windows 7 visual recreation mods that stay excluded from automatic presets.
+- **Classic applets in one place:** The catalog includes 16 Control Panel restoration mods alongside 3 optional Windows 7 visual recreation mods that stay excluded from automatic presets.
 - **Native Windows 7-style interface:** The application is written in native Win32 C++17 with no external runtime dependencies, and it draws all embedded Windows 7 Aero icons using GDI+.
 - **Automatic backups and reversible changes:** The tool exports a Windhawk configuration backup before applying changes, shows the exact `windhawk-cli.exe` commands in advance, and lets you export `.ps1` or `.cmd` scripts.
 - **Built-in compatibility checks:** The interface flags known conflicts (such as overlapping mods or Windows Server limitations), notes mods that require extra system components, and keeps your existing setup easy to inspect.
@@ -72,7 +72,7 @@ The main window detects an active Windhawk 2.0 installation, displays status bad
 
 ## Included Mods
 
-### Control Panel Applets (15)
+### Control Panel Applets (16)
 
 | Feature | Windhawk Mod ID | Description |
 | :--- | :--- | :--- |
@@ -88,6 +88,7 @@ The main window detects an active Windhawk 2.0 installation, displays status bad
 | Location Settings | `win81-location-settings-restorer` | Restores the classic Location Settings applet. |
 | Biometric Devices | `win7-biometric-devices-restorer` | Restores the classic Biometric Devices applet. |
 | Default Programs | `win7-default-programs-applet-restorer` | Restores the classic Default Programs and file association window. |
+| Classic Taskbar & Start Menu Properties | `classic-taskbar-properties` | Recreates the classic Windows 7 Taskbar, Start Menu, and Toolbars properties dialog. |
 | Unblock Control Panel Pages | `control-panel-revival` | Prevents Windows from redirecting classic Control Panel links to modern Settings. |
 | Classic "Please Wait" Screen | `win7-please-wait-restorer` | Restores the classic wait overlay when switching themes or colors. |
 | Redirect Settings to Control Panel | `settings-to-control-panel` | Redirects supported modern Settings pages back to their classic Control Panel equivalents. |

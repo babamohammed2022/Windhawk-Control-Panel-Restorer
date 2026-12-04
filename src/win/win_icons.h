@@ -49,7 +49,7 @@ enum ModIconIndex : int {
     ICON_STATUS_WARN = 6,        // Amber rounded warning triangle
     ICON_STATUS_ERR = 7,         // Ruby error/conflict orb
     ICON_UAC_SHIELD = 8,         // Classic 4-quadrant beveled UAC shield
-    // Distinct per-applet classic Win7 Aero vector icons (core 15)
+    // Distinct per-applet classic Win7 Aero vector icons (core 16)
     ICON_MOD_DISPLAY = 9,        // Widescreen Aero LCD monitor
     ICON_MOD_PERF = 10,          // Performance Experience Index tachometer gauge
     ICON_MOD_UPDATE = 11,        // Windows Update dual arrows + globe
@@ -72,7 +72,8 @@ enum ModIconIndex : int {
     ICON_TOOL_RESTORE = 26,      // Restore backup (shell32.dll,-16803)
     ICON_TOOL_SCRIPT = 27,       // Export script (shell32.dll,-153)
     ICON_TOOL_FOLDER = 28,       // Browse folder (shell32.dll,-5)
-    ICON_COUNT = 29
+    ICON_MOD_TASKBAR_PROPS = 29, // Taskbar and Start Menu Properties (shell32.dll,-40)
+    ICON_COUNT = 30
 };
 
 // Map a catalog mod ID to its dedicated GDI+ vector glyph index.

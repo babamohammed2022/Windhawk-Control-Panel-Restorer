@@ -1,19 +1,20 @@
 # Verification Log — Windhawk Control Panel Restorer
 Date: 2026-12-04 (Europe/Rome)
-Binary release tag (unchanged): v1.0.2 -> 8c8a1c4
-Binary size (bytes): 3584098
+Catalog: 19 mods (16 core Control Panel + 3 optional Win7 recreations)
+Published release tag (unchanged): v1.0.2 -> 8c8a1c4 (SHA-256 08e8bf11e6f23670414e4e68cb4bf5694249b30a2ee242a2dda85fa25d934d74)
+Current main build size (bytes): 3595986
 
-## 1. SHA-256 Checksum
+## 1. SHA-256 Checksum (current main build)
 WindhawkControlPanelRestorer.exe: OK
-08e8bf11e6f23670414e4e68cb4bf5694249b30a2ee242a2dda85fa25d934d74  WindhawkControlPanelRestorer.exe
+9d5537c64dafddd88787a17fb037905dc0cf3c4da499dee7ebb56619c0098b03  WindhawkControlPanelRestorer.exe
 
 ## 2. Native Linux Unit Tests (./out-mingw/tests_unit_linux)
-Core unit tests: 282 passed, 0 failed.
+Core unit tests: 297 passed, 0 failed.
 
 ## 3. GDI+ Icon Migration Check (DrawIconEx occurrences in src/ui/)
 DrawIconEx matches in src/ui/: 0
 
-## 4. PE Import Table (objdump -p out-mingw/WindhawkControlPanelRestorer.exe)
+## 4. PE Import Table (x86_64-w64-mingw32-objdump -p out-mingw/WindhawkControlPanelRestorer.exe)
 DLL Name: ADVAPI32.dll
 DLL Name: bcrypt.dll
 DLL Name: COMCTL32.dll

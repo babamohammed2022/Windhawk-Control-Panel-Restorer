@@ -1138,6 +1138,36 @@ void render_vector_glyph_64(Graphics& g, ModIconIndex idx) {
             g.FillRectangle(&txt2, 32.5f, 33.8f, 10.0f, 2.3f);
             break;
         }
+        case ICON_MOD_TASKBAR_PROPS: {
+            // Classic Windows 7 Taskbar & Start Menu Properties fallback glyph (Start panel + Aero bar + Start orb)
+            GraphicsPath menu;
+            add_round_rect(menu, 9.0f, 7.0f, 32.0f, 39.0f, 4.0f);
+            LinearGradientBrush mbr(RectF(9.0f, 7.0f, 32.0f, 39.0f),
+                                    Color(245, 210, 218, 226), Color(245, 138, 148, 158),
+                                    LinearGradientModeHorizontal);
+            g.FillPath(&mbr, &menu);
+            SolidBrush left_col(Color(255, 250, 252, 255));
+            g.FillRectangle(&left_col, 11.5f, 10.0f, 17.0f, 33.0f);
+            Pen mp(Color(230, 86, 96, 108), 1.5f);
+            g.DrawPath(&mp, &menu);
+
+            // Subtle taskbar strip along the bottom
+            LinearGradientBrush tbr(RectF(6.0f, 44.0f, 52.0f, 13.0f),
+                                    Color(255, 96, 104, 112), Color(255, 48, 54, 60),
+                                    LinearGradientModeVertical);
+            g.FillRectangle(&tbr, 6.0f, 44.0f, 52.0f, 13.0f);
+            Pen tp(Color(220, 32, 38, 44), 1.3f);
+            g.DrawRectangle(&tp, 6.0f, 44.0f, 52.0f, 13.0f);
+
+            // Glossy Aero blue Start orb
+            LinearGradientBrush obr(RectF(8.0f, 40.0f, 19.0f, 19.0f),
+                                    Color(255, 62, 172, 238), Color(255, 14, 72, 132),
+                                    LinearGradientModeVertical);
+            g.FillEllipse(&obr, 8.0f, 40.0f, 19.0f, 19.0f);
+            Pen op(Color(235, 190, 232, 255), 1.2f);
+            g.DrawEllipse(&op, 8.5f, 40.5f, 18.0f, 18.0f);
+            break;
+        }
         case ICON_MOD_NETWORK_FLYOUT: {
             // Optional mod #1: Windows 7 floating Aero Network Flyout (glass card + cyan globe + emerald signal bars)
             SolidBrush sh(Color(62, 10, 32, 58));
@@ -1794,6 +1824,7 @@ bool embedded_asset_for_glyph(ModIconIndex idx, embedded::IconAsset& out_asset) 
         case ICON_MOD_LOCATION:       out_asset = A::Location;      return true;
         case ICON_MOD_BIOMETRIC:      out_asset = A::Biometric;     return true;
         case ICON_MOD_DEFAULTS:       out_asset = A::DefaultProgs;  return true;
+        case ICON_MOD_TASKBAR_PROPS:  out_asset = A::TaskbarProps;  return true;
         case ICON_MOD_PLEASEWAIT:     out_asset = A::PleaseWait;    return true;
         case ICON_MOD_NETWORK_FLYOUT: out_asset = A::NetworkFlyout; return true;
         case ICON_MOD_ACTION_CENTER:  out_asset = A::ActionCenter;  return true;
@@ -2129,6 +2160,7 @@ ModIconIndex icon_index_for_mod(const std::string& mod_id) {
     if (mod_id == "win81-location-settings-restorer") return ICON_MOD_LOCATION;
     if (mod_id == "win7-biometric-devices-restorer") return ICON_MOD_BIOMETRIC;
     if (mod_id == "win7-default-programs-applet-restorer") return ICON_MOD_DEFAULTS;
+    if (mod_id == "classic-taskbar-properties") return ICON_MOD_TASKBAR_PROPS;
     if (mod_id == "win7-please-wait-restorer") return ICON_MOD_PLEASEWAIT;
     if (mod_id == "win7-network-flyout-recreation") return ICON_MOD_NETWORK_FLYOUT;
     if (mod_id == "win7-action-center-recreation") return ICON_MOD_ACTION_CENTER;
@@ -2164,7 +2196,7 @@ GdipIcon create_mod_applet_icon(HINSTANCE /*hinst*/, int /*app_icon_res_id*/,
     size_px = std::clamp(size_px, 12, 256);
 
     // 1. Authentic embedded Windows 7 Aero Base64 PNG icons (pixel-hinted exact frames)
-    //    so all 18 mods render consistently with classic Windows 7 icons on Win 8.1/10/11 & Wine
+    //    so all 19 mods render consistently with classic Windows 7 icons on Win 8.1/10/11 & Wine
     //    instead of flat or remapped Windows 11 shell32.dll.mun replacements.
     const ModIconIndex gidx = icon_index_for_mod(mod_id);
     embedded::IconAsset asset{};
@@ -2256,6 +2288,11 @@ GdipIcon create_mod_applet_icon(HINSTANCE /*hinst*/, int /*app_icon_res_id*/,
         } else if (mod_id == "win7-default-programs-applet-restorer") {
             static constexpr SysIconCandidate k[] = {
                 {L"shell32.dll", -322}, {L"shell32.dll", -274}, {L"imageres.dll", -80}, {L"shell32.dll", -271},
+            };
+            native_bmp = extract_first_sys_icon(k, size_px);
+        } else if (mod_id == "classic-taskbar-properties") {
+            static constexpr SysIconCandidate k[] = {
+                {L"shell32.dll", -40}, {L"taskbarcpl.dll", -1}, {L"imageres.dll", -80},
             };
             native_bmp = extract_first_sys_icon(k, size_px);
         } else if (mod_id == "win7-please-wait-restorer") {

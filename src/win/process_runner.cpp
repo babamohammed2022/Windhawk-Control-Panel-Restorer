@@ -290,7 +290,8 @@ bool open_url_safe(HWND owner, const std::string& url) {
 bool launch_control_panel_route(HWND owner, const std::string& route_cmd) {
     if (route_cmd.empty()) return false;
     return seh::run_or<bool>("launch_control_panel_route", false, [&]() {
-        if (text::starts_with(route_cmd, "shell:::{")) {
+        if (text::starts_with(route_cmd, "shell:::{") ||
+            text::starts_with_icase(route_cmd, "ms-settings:")) {
             std::wstring arg = text::utf8_to_wide(route_cmd);
             HINSTANCE hi = ShellExecuteW(owner, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
             return reinterpret_cast<INT_PTR>(hi) > 32;

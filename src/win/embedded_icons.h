@@ -32,6 +32,7 @@ enum class IconAsset {
     Location, // Impostazioni posizione (GPS) (Win7 DDORes.dll,-2440)
     Biometric, // Dispositivi biometrici (Win7 DDORes.dll,-2434)
     DefaultProgs, // Programmi predefiniti (Win7 imageres.dll,-24)
+    TaskbarProps, // Barra delle applicazioni e menu Start (Win7 shell32.dll,-40)
     PleaseWait, // Schermata Attendere (tema) (Win7 themecpl.dll,-1)
     NetworkFlyout, // Flyout Rete (stile Win 7) (Win7 imageres.dll,-120)
     ActionCenter, // Centro operativo (Win 7) (Win7 ActionCenter (mod))
@@ -1476,6 +1477,61 @@ inline constexpr char kDefaultProgs48B64[] =
     "3XnfFIvOdw+/NvcrPXbzfwF1sLaHe7P7bAAAAABJRU5ErkJggg==";
 inline constexpr Base64Frame kDefaultProgsFrames[] = {{32, kDefaultProgs32B64}, {48, kDefaultProgs48B64}};
 
+// Barra delle applicazioni e menu Start — Win7 shell32.dll,-40
+inline constexpr char kTaskbarProps32B64[] =
+    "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";
+inline constexpr char kTaskbarProps48B64[] =
+    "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";
+inline constexpr Base64Frame kTaskbarPropsFrames[] = {{32, kTaskbarProps32B64}, {48, kTaskbarProps48B64}};
+
 // Schermata Attendere (tema) — Win7 themecpl.dll,-1
 inline constexpr char kPleaseWait32B64[] =
     "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAJl0lEQVR42qWXa4hd13XHf3ufc88599w7c2fmzsOjmZGuLWdsWUld"
@@ -2373,6 +2429,7 @@ inline constexpr IconAssetFrames kAssets[static_cast<std::size_t>(IconAsset::Cou
     {kLocationFrames, sizeof(kLocationFrames) / sizeof(kLocationFrames[0])},
     {kBiometricFrames, sizeof(kBiometricFrames) / sizeof(kBiometricFrames[0])},
     {kDefaultProgsFrames, sizeof(kDefaultProgsFrames) / sizeof(kDefaultProgsFrames[0])},
+    {kTaskbarPropsFrames, sizeof(kTaskbarPropsFrames) / sizeof(kTaskbarPropsFrames[0])},
     {kPleaseWaitFrames, sizeof(kPleaseWaitFrames) / sizeof(kPleaseWaitFrames[0])},
     {kNetworkFlyoutFrames, sizeof(kNetworkFlyoutFrames) / sizeof(kNetworkFlyoutFrames[0])},
     {kActionCenterFrames, sizeof(kActionCenterFrames) / sizeof(kActionCenterFrames[0])},

@@ -461,6 +461,44 @@ const std::vector<ModEntry>& get_catalog() {
             }
         },
         {
+            "classic-taskbar-properties",
+            "Classic Taskbar and Start Menu Properties",
+            {"Proprietà barra delle applicazioni e menu Start", "Classic Taskbar & Start Menu Properties"},
+            "3.5.0",
+            "babamohammed",
+            "https://windhawk.net/mods/classic-taskbar-properties",
+            Category::ClassicApplet,
+            ArchSupport::Any64,
+            "",
+            10240, false, false,
+            {"explorer.exe"},
+            false, false, false, false, false,
+            true, true, true,
+            "ms-settings:taskbar",
+            {"Win 10 / Win 11 (x64/ARM64)", "Win 10 / Win 11 (x64/ARM64)"},
+            {"Win 10 1809/21H2, Win 11 23H2/24H2", "Win 10 1809/21H2, Win 11 23H2/24H2"},
+            {
+                "Ricrea la classica finestra di dialogo \"Proprietà barra delle applicazioni e menu Start\" di Windows 7 (schede Barra delle applicazioni, Menu Start, Barre degli strumenti).",
+                "Recreates the classic Windows 7 \"Taskbar and Start Menu Properties\" dialog (Taskbar, Start Menu, and Toolbars tabs)."
+            },
+            {
+                "Intercetta ms-settings:taskbar in explorer.exe per aprire la finestra classica in stile Windows 7. Permette di bloccare o nascondere automaticamente la barra, usare icone piccole, impostare il raggruppamento dei pulsanti su tutti i monitor (TaskbarGlomLevel e MMTaskbarGlomLevel), configurare Aero Peek, posizionare la barra in alto o in basso, gestire le barre degli strumenti Indirizzo/Collegamenti/Tablet PC e personalizzare opzioni del menu Start dove supportate dal sistema. Ricreazione autonoma best-effort senza sostituzione di file di sistema.",
+                "Hooks ms-settings:taskbar inside explorer.exe to display the classic Windows 7 properties dialog. Supports locking and auto-hiding the taskbar, small icons, button combining across all monitors (TaskbarGlomLevel and MMTaskbarGlomLevel), Aero Peek, Top/Bottom taskbar placement, Address/Links/Tablet PC toolbars, and OS-supported Start Menu options. Self-contained best-effort recreation without replacing system files."
+            },
+            {
+                "Nessun download esterno di DLL Microsoft (mod autonoma).",
+                "No external Microsoft DLL downloads (self-contained mod)."
+            },
+            {
+                "language (auto, en, it, fr, es, ru, de, pt).",
+                "language (auto, en, it, fr, es, ru, de, pt)."
+            },
+            {
+                "Limiti noti: posizioni Sinistra/Destra disabilitate (solo Alto e Basso); barra degli strumenti Desktop non disponibile; Tablet PC parziale; alcune opzioni del menu Start dipendono dalla configurazione (es. Open-Shell, Explorer7, ExplorerPatcher). Se usata con \"settings-to-control-panel\", entrambe possono intercettare ms-settings:taskbar.",
+                "Known limitations: Left/Right taskbar positions are disabled (Top/Bottom only); Desktop toolbar is unavailable; Tablet PC input band works partially; some Start Menu options depend on your shell setup (e.g. Open-Shell, Explorer7, ExplorerPatcher). When paired with \"settings-to-control-panel\", both may intercept ms-settings:taskbar."
+            }
+        },
+        {
             "control-panel-revival",
             "Control Panel Revival",
             {"Control Panel Revival (sblocco Win 11 23H2+)", "Control Panel Revival (Win 11 23H2+)"},
