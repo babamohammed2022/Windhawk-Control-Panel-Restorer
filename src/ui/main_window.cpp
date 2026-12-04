@@ -394,6 +394,12 @@ MainWindow::~MainWindow() {
     icon_shield_.reset();
     icon_banner_.reset();
     icon_app_hdr_.reset();
+    icon_tool_install_.reset();
+    icon_tool_backup_.reset();
+    icon_tool_restore_.reset();
+    icon_tool_export_.reset();
+    icon_tool_browse_.reset();
+    icon_tool_cpl_.reset();
     if (hicon_app_big_) { DestroyIcon(hicon_app_big_); hicon_app_big_ = nullptr; }
     if (hicon_app_small_) { DestroyIcon(hicon_app_small_); hicon_app_small_ = nullptr; }
 }
@@ -421,7 +427,7 @@ bool MainWindow::create(HINSTANCE hinst, int show_cmd) {
     if (!hicon_app_small_) {
         hicon_app_small_ = static_cast<HICON>(LoadImageW(hinst_, MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR));
     }
-    icon_app_hdr_    = win::create_real_control_panel_icon(hinst_, IDI_APP_ICON, th_.sx(44), host_.is_wine);
+    icon_app_hdr_    = win::create_real_control_panel_icon(hinst_, IDI_APP_ICON, th_.sx(48), host_.is_wine);
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
@@ -733,20 +739,36 @@ void MainWindow::apply_fonts_and_icons() {
     sf(hEditLog_, th_.font_mono);
     sf(hStatus_, th_.font_ui_small);
 
-    // Row height for spacious 2-line applet cards
-    SendMessageW(hList_, LB_SETITEMHEIGHT, 0, th_.sx(46));
+    // Row height for spacious 2-line applet cards with exact canonical 32x32 native icons
+    SendMessageW(hList_, LB_SETITEMHEIGHT, 0, th_.sx(48));
 
     icon_app_hdr_.reset();
-    icon_app_hdr_ = win::create_real_control_panel_icon(hinst_, IDI_APP_ICON, th_.sx(44), host_.is_wine);
+    icon_app_hdr_ = win::create_real_control_panel_icon(hinst_, IDI_APP_ICON, th_.sx(48), host_.is_wine);
 
+    const int tool_px = th_.sx(16);
     icon_shield_.reset();
-    icon_shield_ = win::create_glyph_icon(win::ICON_UAC_SHIELD, th_.sx(16));
+    icon_shield_ = win::create_ui_icon(win::ICON_UAC_SHIELD, tool_px, host_.is_wine);
 
-    // Reload crisp 3x supersampled GDI+ per-applet icons (plus GDI+ bicubic real Control Panel icon on Windows)
+    icon_tool_install_.reset();
+    icon_tool_install_ = win::create_ui_icon(win::ICON_TOOL_DOWNLOAD, tool_px, host_.is_wine);
+    icon_tool_backup_.reset();
+    icon_tool_backup_  = win::create_ui_icon(win::ICON_TOOL_SAVE, tool_px, host_.is_wine);
+    icon_tool_restore_.reset();
+    icon_tool_restore_ = win::create_ui_icon(win::ICON_TOOL_RESTORE, tool_px, host_.is_wine);
+    icon_tool_export_.reset();
+    icon_tool_export_  = win::create_ui_icon(win::ICON_TOOL_SCRIPT, tool_px, host_.is_wine);
+    icon_tool_browse_.reset();
+    icon_tool_browse_  = win::create_ui_icon(win::ICON_TOOL_FOLDER, tool_px, host_.is_wine);
+    icon_tool_cpl_.reset();
+    icon_tool_cpl_     = win::create_ui_icon(win::ICON_APPLET_CLASSIC, tool_px, host_.is_wine);
+
+    // Reload crisp canonical-size per-applet icons (32x32 list, 48x48 detail header):
+    // exact 1:1 native shell32.dll (.mun/System32) frames on Windows, authentic UAC shield
+    // and Action Center flag extracted from win7-action-center-recreation, GDI+ fallback under Wine.
     destroy_mod_icons();
     for (const auto& m : catalog::get_catalog()) {
-        mod_icons_28_[m.id] = win::create_mod_applet_icon(hinst_, IDI_APP_ICON, m.id, th_.sx(28), host_.is_wine);
-        mod_icons_36_[m.id] = win::create_mod_applet_icon(hinst_, IDI_APP_ICON, m.id, th_.sx(36), host_.is_wine);
+        mod_icons_28_[m.id] = win::create_mod_applet_icon(hinst_, IDI_APP_ICON, m.id, th_.sx(32), host_.is_wine);
+        mod_icons_36_[m.id] = win::create_mod_applet_icon(hinst_, IDI_APP_ICON, m.id, th_.sx(48), host_.is_wine);
     }
 
     update_banner_controls();
@@ -1002,7 +1024,7 @@ void MainWindow::layout(int cw, int ch) {
 
     // Friendly Right Detail Card
     rc_detail_card_ = {cx + list_w + gap, mid_top, cr, mid_top + mid_h};
-    int dh_h = th_.sx(62);
+    int dh_h = th_.sx(64);
     rc_detail_hdr_ = {rc_detail_card_.left + 1, rc_detail_card_.top + 1,
                       rc_detail_card_.right - 1, rc_detail_card_.top + dh_h};
 
@@ -1076,7 +1098,7 @@ void MainWindow::paint_chrome(HDC hdc, int cw, int ch) {
         HBRUSH bl = CreateSolidBrush(th_.header_border);
         RECT blr = {0, rc_header_.bottom - 1, cw, rc_header_.bottom}; FillRect(hdc, &blr, bl); DeleteObject(bl);
 
-        int isz = th_.sx(44);
+        int isz = th_.sx(48);
         int ix = th_.sx(14);
         int iy = (rc_header_.bottom - isz) / 2;
         if (icon_app_hdr_.valid()) {
@@ -1338,7 +1360,7 @@ void MainWindow::paint_chrome(HDC hdc, int cw, int ch) {
         if (mod) {
             auto ic = mod_icons_36_.find(mod->id);
             if (ic != mod_icons_36_.end() && ic->second.valid()) {
-                int isz = th_.sx(36);
+                int isz = th_.sx(48);
                 win::draw_gdip_icon(hdc, ic->second, tx,
                                     rc_detail_hdr_.top + (rc_detail_hdr_.bottom - rc_detail_hdr_.top - isz) / 2, isz);
                 tx += isz + th_.sx(10);
@@ -1455,9 +1477,9 @@ void MainWindow::paint_mod_row(const DRAWITEMSTRUCT* dis) {
     int cy = (h - csz) / 2;
     draw_checkbox(mem, {cx, cy, cx + csz, cy + csz}, checked, hovered, th_);
 
-    // 2. Crisp 28x28 per-applet GDI+ icon (zero jagged edges at any DPI)
+    // 2. Crisp canonical 32x32 per-applet icon (exact 1:1 native shell32 frame at 100% DPI)
     int ix = cx + csz + th_.sx(10);
-    int isz = th_.sx(28);
+    int isz = th_.sx(32);
     int iy = (h - isz) / 2;
     auto ic = mod_icons_28_.find(id);
     if (ic != mod_icons_28_.end() && ic->second.valid()) {
@@ -1730,11 +1752,22 @@ LRESULT MainWindow::wnd_proc(UINT msg, WPARAM wp, LPARAM lp) {
                     }
                 }
                 int lp_x = th_.sx(10);
-                if (id == IDC_TOOL_ELEVATE && !host_.is_elevated && icon_shield_.valid()) {
-                    int isz = th_.sx(14);
-                    win::draw_gdip_icon(dis->hDC, icon_shield_, dis->rcItem.left + lp_x,
+                const win::GdipIcon* side_ic = nullptr;
+                switch (id) {
+                    case IDC_TOOL_INSTALL_WH: side_ic = &icon_tool_install_; break;
+                    case IDC_TOOL_BACKUP:     side_ic = &icon_tool_backup_;  break;
+                    case IDC_TOOL_RESTORE:    side_ic = &icon_tool_restore_; break;
+                    case IDC_TOOL_EXPORT:     side_ic = &icon_tool_export_;  break;
+                    case IDC_TOOL_BROWSE_WH:  side_ic = &icon_tool_browse_;  break;
+                    case IDC_TOOL_ELEVATE:    side_ic = &icon_shield_;       break;
+                    case IDC_TOOL_OPEN_CPL:   side_ic = &icon_tool_cpl_;     break;
+                    default: break;
+                }
+                if (side_ic && side_ic->valid()) {
+                    int isz = th_.sx(16);
+                    win::draw_gdip_icon(dis->hDC, *side_ic, dis->rcItem.left + lp_x,
                                         (dis->rcItem.bottom - dis->rcItem.top - isz) / 2, isz);
-                    lp_x += isz + th_.sx(5);
+                    lp_x += isz + th_.sx(6);
                 }
                 SetBkMode(dis->hDC, TRANSPARENT);
                 HGDIOBJ of = SelectObject(dis->hDC, active ? th_.font_ui_sm_bold : th_.font_ui_small);
@@ -2041,7 +2074,7 @@ void MainWindow::update_banner_controls() {
 
     if (install_.can_run_cli()) {
         bool need_uac = (install_.writes_require_admin() && !host_.is_elevated) || last_mod_list_needs_uac_;
-        icon_banner_ = win::create_glyph_icon(need_uac ? win::ICON_UAC_SHIELD : win::ICON_STATUS_OK, th_.sx(24));
+        icon_banner_ = win::create_ui_icon(need_uac ? win::ICON_UAC_SHIELD : win::ICON_STATUS_OK, th_.sx(24), host_.is_wine);
         if (need_uac) {
             SetWindowTextW(hBtnBannerPrimary_, text::utf8_to_wide(tr(lang_, "Avvia come Admin", "Run as Admin")).c_str());
             ShowWindow(hBtnBannerPrimary_, SW_SHOW);
@@ -2051,7 +2084,7 @@ void MainWindow::update_banner_controls() {
         }
         ShowWindow(hBtnBannerSecondary_, SW_HIDE); // kept tidy in sidebar "Scegli cartella..."
     } else if (!host_.is_win10_or_newer()) {
-        icon_banner_ = win::create_glyph_icon(win::ICON_STATUS_WARN, th_.sx(24));
+        icon_banner_ = win::create_ui_icon(win::ICON_STATUS_WARN, th_.sx(24), host_.is_wine);
         SetWindowTextW(hBtnBannerPrimary_, text::utf8_to_wide(
             tr(lang_, "Release Windhawk...", "Windhawk releases...")).c_str());
         ShowWindow(hBtnBannerPrimary_, SW_SHOW);
@@ -2061,7 +2094,7 @@ void MainWindow::update_banner_controls() {
         EnableWindow(hBtnBannerSecondary_, !busy_);
     } else if (install_.status == cli::InstallStatus::IncompleteNoIni ||
                install_.status == cli::InstallStatus::IncompleteNoCore) {
-        icon_banner_ = win::create_glyph_icon(win::ICON_STATUS_ERR, th_.sx(24));
+        icon_banner_ = win::create_ui_icon(win::ICON_STATUS_ERR, th_.sx(24), host_.is_wine);
         SetWindowTextW(hBtnBannerPrimary_, text::utf8_to_wide(tr(lang_, "Reinstalla Windhawk 2.0...", "Install Windhawk 2.0...")).c_str());
         ShowWindow(hBtnBannerPrimary_, SW_SHOW);
         EnableWindow(hBtnBannerPrimary_, !busy_);
@@ -2069,7 +2102,7 @@ void MainWindow::update_banner_controls() {
         ShowWindow(hBtnBannerSecondary_, SW_SHOW);
         EnableWindow(hBtnBannerSecondary_, !busy_);
     } else {
-        icon_banner_ = win::create_glyph_icon(win::ICON_STATUS_WARN, th_.sx(24));
+        icon_banner_ = win::create_ui_icon(win::ICON_STATUS_WARN, th_.sx(24), host_.is_wine);
         SetWindowTextW(hBtnBannerPrimary_, text::utf8_to_wide(
             install_.status == cli::InstallStatus::LegacyV1
                 ? tr(lang_, "Aggiorna a 2.0...", "Upgrade to 2.0...")

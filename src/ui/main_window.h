@@ -156,15 +156,22 @@ private:
     bool last_mod_list_needs_uac_ = false;
     std::string suggested_companion_id_;
 
-    // Crisp GDI+ icons (real 256px bicubic-resampled Control Panel icon on Windows;
-    // 3x supersampled GDI+ Windows 7 Aero vector icons for all applets & glyphs)
-    win::GdipIcon icon_app_hdr_;    // 44px scaled for header
+    // Crisp canonical-size icons (16/24/32/48 px 1:1 native frames from shell32.dll .mun/System32
+    // on Windows; authentic Win 7/8.1 UAC shield & Action Center flag from win7-action-center-recreation;
+    // 3x supersampled GDI+ Aero vector fallbacks under Wine or if a system resource is absent).
+    win::GdipIcon icon_app_hdr_;       // 48px scaled for header (exact native frame!)
     HICON hicon_app_big_ = nullptr;    // 32px for taskbar
     HICON hicon_app_small_ = nullptr;  // 16px for titlebar
-    win::GdipIcon icon_shield_;
-    win::GdipIcon icon_banner_;
-    std::map<std::string, win::GdipIcon> mod_icons_28_; // list row icons
-    std::map<std::string, win::GdipIcon> mod_icons_36_; // detail header icons
+    win::GdipIcon icon_shield_;        // 16px authentic UAC shield (1:1 native pixel-hinted)
+    win::GdipIcon icon_banner_;        // 24px status/UAC banner icon
+    win::GdipIcon icon_tool_install_;  // 16px sidebar shell32,-231
+    win::GdipIcon icon_tool_backup_;   // 16px sidebar shell32,-16761
+    win::GdipIcon icon_tool_restore_;  // 16px sidebar shell32,-16803
+    win::GdipIcon icon_tool_export_;   // 16px sidebar shell32,-153
+    win::GdipIcon icon_tool_browse_;   // 16px sidebar shell32,-5
+    win::GdipIcon icon_tool_cpl_;      // 16px sidebar shell32,-22
+    std::map<std::string, win::GdipIcon> mod_icons_28_; // 32px scaled list row icons (1:1 native!)
+    std::map<std::string, win::GdipIcon> mod_icons_36_; // 48px scaled detail header icons (1:1 native!)
 
     // Hover state for owner-drawn buttons
     HWND hovered_btn_ = nullptr;

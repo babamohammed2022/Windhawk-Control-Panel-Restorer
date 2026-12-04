@@ -237,6 +237,7 @@ windhawk-control-panel-restorer/
 
 - **[Windhawk](https://windhawk.net/)** is developed by **[ramensoftware](https://github.com/ramensoftware/windhawk)**, who provides the customization platform and the official `windhawk-cli.exe` 2.0 command-line tool.
 - **[`ramensoftware/windhawk-mods`](https://github.com/ramensoftware/windhawk-mods)** hosts the official mods managed by this application, authored by **[babamohammed](https://github.com/babamohammed2022)**.
+- The embedded Windows 7/8.1 UAC shield (`16×16` and `64×64`) and Action Center flag (`32×32`) PNG icons (`src/win/embedded_icons.h`) are extracted with author permission from `win7-action-center-recreation.wh.cpp` (`v2.2.0`), while all remaining icons are loaded directly from the host system's native `shell32.dll` (`.mun` / `System32`) and companion Windows DLLs at exact canonical `RT_GROUP_ICON` frame sizes (`16`, `24`, `32`, and `48` px), with 3× supersampled GDI+ vector fallbacks.
 - The **[WinClassic Control Panel Restoration Thread](https://winclassic.net/thread/3817/secure-restoration-control-applets-windows)** serves as the community reference for safely restoring classic Control Panel applets.
 
 ## License

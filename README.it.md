@@ -205,6 +205,7 @@ La tabella seguente distingue ciò che è già stato verificato da ciò che rich
 
 - **[Windhawk](https://windhawk.net/)** è sviluppato da **[ramensoftware](https://github.com/ramensoftware/windhawk)**, che fornisce la piattaforma di personalizzazione e lo strumento ufficiale `windhawk-cli.exe` 2.0.
 - Il repository **[`ramensoftware/windhawk-mods`](https://github.com/ramensoftware/windhawk-mods)** ospita le mod ufficiali gestite da questa applicazione, realizzate da **[babamohammed](https://github.com/babamohammed2022)**.
+- Le icone PNG integrate dello scudo UAC (`16×16` e `64×64`) e della bandierina del Centro operativo (`32×32`) in stile Windows 7/8.1 (`src/win/embedded_icons.h`) sono estratte con il permesso dell'autore da `win7-action-center-recreation.wh.cpp` (`v2.2.0`), mentre tutte le altre icone vengono caricate a runtime dalla libreria di sistema `shell32.dll` (`.mun` / `System32`) e dalle DLL di Windows alle dimensioni canoniche esatte `RT_GROUP_ICON` (`16`, `24`, `32` e `48` px), con fallback vettoriali GDI+ con supersampling 3×.
 - La **[discussione su WinClassic](https://winclassic.net/thread/3817/secure-restoration-control-applets-windows)** costituisce il riferimento della community per il ripristino sicuro delle applet classiche del Pannello di controllo.
 
 ## Licenza

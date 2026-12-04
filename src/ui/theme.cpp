@@ -270,10 +270,10 @@ void paint_sidebar_button(HDC hdc, const RECT& rc, const wchar_t* text,
 
     int left_pad = th.sx(10);
     if (opt_icon) {
-        int isz = th.sx(14);
+        int isz = th.sx(16);
         int iy = rc.top + (rc.bottom - rc.top - isz) / 2;
         DrawIconEx(hdc, rc.left + left_pad, iy, opt_icon, isz, isz, 0, nullptr, DI_NORMAL);
-        left_pad += isz + th.sx(5);
+        left_pad += isz + th.sx(6);
     }
 
     RECT trc = {rc.left + left_pad, rc.top, rc.right - th.sx(6), rc.bottom};
@@ -315,7 +315,7 @@ void paint_primary_button(HDC hdc, const RECT& rc, const wchar_t* text,
 
     RECT trc = rc;
     if (opt_icon) {
-        int isz = th.sx(15);
+        int isz = th.sx(16);
         SIZE tsz{};
         GetTextExtentPoint32W(hdc, text, static_cast<int>(wcslen(text)), &tsz);
         int total_w = isz + th.sx(6) + tsz.cx;

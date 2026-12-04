@@ -1,11 +1,14 @@
 #include "win_icons.h"
+#include "embedded_icons.h"
 #include "seh_guard.h"
 
+#include <objbase.h>
 #include <objidl.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -1279,6 +1282,136 @@ void render_vector_glyph_64(Graphics& g, ModIconIndex idx) {
             draw_uac_shield_shape(g, 28.5f, 22.5f, 31.0f, 38.0f);
             break;
         }
+        case ICON_TOOL_DOWNLOAD: {
+            // Crisp blue downward install/download arrow (mirrors shell32.dll,-231)
+            GraphicsPath base;
+            add_round_rect(base, 8.0f, 46.0f, 48.0f, 11.0f, 3.5f);
+            LinearGradientBrush bbr(RectF(8.0f, 46.0f, 48.0f, 11.0f),
+                                    Color(255, 224, 234, 246), Color(255, 166, 186, 208),
+                                    LinearGradientModeVertical);
+            g.FillPath(&bbr, &base);
+            Pen bpen(Color(235, 82, 108, 138), 2.0f);
+            g.DrawPath(&bpen, &base);
+
+            GraphicsPath arr;
+            PointF pts[] = {
+                PointF(24.0f, 7.0f), PointF(40.0f, 7.0f),
+                PointF(40.0f, 27.0f), PointF(51.0f, 27.0f),
+                PointF(32.0f, 47.0f), PointF(13.0f, 27.0f),
+                PointF(24.0f, 27.0f)
+            };
+            arr.AddPolygon(pts, 7);
+            LinearGradientBrush abr(RectF(13.0f, 7.0f, 38.0f, 40.0f),
+                                    Color(255, 68, 174, 248), Color(255, 14, 96, 188),
+                                    LinearGradientModeVertical);
+            g.FillPath(&abr, &arr);
+            Pen apen(Color(240, 10, 68, 140), 2.0f);
+            apen.SetLineJoin(LineJoinRound);
+            g.DrawPath(&apen, &arr);
+            break;
+        }
+        case ICON_TOOL_SAVE: {
+            // Classic silver/blue floppy save disk (mirrors shell32.dll,-16761)
+            GraphicsPath body;
+            PointF pts[] = {
+                PointF(9.0f, 8.0f), PointF(47.0f, 8.0f), PointF(56.0f, 17.0f),
+                PointF(56.0f, 56.0f), PointF(9.0f, 56.0f)
+            };
+            body.AddPolygon(pts, 5);
+            LinearGradientBrush fbr(RectF(9.0f, 8.0f, 47.0f, 48.0f),
+                                    Color(255, 88, 146, 206), Color(255, 42, 92, 152),
+                                    LinearGradientModeVertical);
+            g.FillPath(&fbr, &body);
+            // White label area
+            SolidBrush lbl(Color(255, 246, 250, 255));
+            g.FillRectangle(&lbl, 16.0f, 33.0f, 33.0f, 20.0f);
+            SolidBrush line_br(Color(200, 120, 156, 196));
+            g.FillRectangle(&line_br, 20.0f, 39.0f, 25.0f, 2.8f);
+            g.FillRectangle(&line_br, 20.0f, 45.0f, 19.0f, 2.8f);
+            // Metallic shutter
+            LinearGradientBrush sbr(RectF(18.0f, 9.0f, 26.0f, 18.0f),
+                                    Color(255, 242, 246, 252), Color(255, 174, 188, 204),
+                                    LinearGradientModeVertical);
+            g.FillRectangle(&sbr, 18.0f, 9.5f, 25.0f, 17.0f);
+            SolidBrush slot(Color(255, 52, 86, 128));
+            g.FillRectangle(&slot, 34.0f, 12.5f, 5.5f, 11.0f);
+            Pen fpen(Color(240, 28, 62, 108), 2.2f);
+            fpen.SetLineJoin(LineJoinRound);
+            g.DrawPath(&fpen, &body);
+            break;
+        }
+        case ICON_TOOL_RESTORE: {
+            // Crisp blue curved undo/restore arrow (mirrors shell32.dll,-16803)
+            Pen arc_pen(Color(255, 22, 118, 208), 8.0f);
+            arc_pen.SetStartCap(LineCapRound);
+            arc_pen.SetEndCap(LineCapRound);
+            g.DrawArc(&arc_pen, 15.0f, 18.0f, 36.0f, 34.0f, 255.0f, 210.0f);
+            GraphicsPath head;
+            PointF pts[] = {
+                PointF(8.0f, 22.0f), PointF(28.0f, 9.0f), PointF(28.0f, 33.0f)
+            };
+            head.AddPolygon(pts, 3);
+            LinearGradientBrush hbr(RectF(8.0f, 9.0f, 22.0f, 24.0f),
+                                    Color(255, 64, 172, 248), Color(255, 14, 98, 188),
+                                    LinearGradientModeVertical);
+            g.FillPath(&hbr, &head);
+            Pen hpen(Color(235, 10, 72, 144), 1.8f);
+            hpen.SetLineJoin(LineJoinRound);
+            g.DrawPath(&hpen, &head);
+            break;
+        }
+        case ICON_TOOL_SCRIPT: {
+            // Classic Windows script/batch sheet with gear dots (mirrors shell32.dll,-153)
+            GraphicsPath win;
+            add_round_rect(win, 7.0f, 10.0f, 50.0f, 44.0f, 4.0f);
+            LinearGradientBrush wbr(RectF(7.0f, 10.0f, 50.0f, 44.0f),
+                                    Color(255, 252, 254, 255), Color(255, 222, 232, 244),
+                                    LinearGradientModeVertical);
+            g.FillPath(&wbr, &win);
+            GraphicsPath top;
+            add_top_round_rect(top, 7.0f, 10.0f, 50.0f, 11.0f, 4.0f);
+            LinearGradientBrush tbr(RectF(7.0f, 10.0f, 50.0f, 11.0f),
+                                    Color(255, 92, 144, 198), Color(255, 56, 104, 158),
+                                    LinearGradientModeVertical);
+            g.FillPath(&tbr, &top);
+            // Script prompt chevron `>_`
+            Pen cpen(Color(255, 42, 86, 134), 3.6f);
+            cpen.SetStartCap(LineCapRound); cpen.SetEndCap(LineCapRound); cpen.SetLineJoin(LineJoinRound);
+            PointF chev[] = {PointF(16.0f, 29.0f), PointF(26.0f, 36.0f), PointF(16.0f, 43.0f)};
+            g.DrawLines(&cpen, chev, 3);
+            g.DrawLine(&cpen, 31.0f, 43.0f, 45.0f, 43.0f);
+            Pen wpen(Color(235, 76, 104, 136), 2.1f);
+            g.DrawPath(&wpen, &win);
+            break;
+        }
+        case ICON_TOOL_FOLDER: {
+            // Classic open golden Windows folder (mirrors shell32.dll,-5)
+            GraphicsPath back;
+            PointF bpts[] = {
+                PointF(6.0f, 14.0f), PointF(24.0f, 14.0f), PointF(30.0f, 20.0f),
+                PointF(54.0f, 20.0f), PointF(54.0f, 51.0f), PointF(6.0f, 51.0f)
+            };
+            back.AddPolygon(bpts, 6);
+            LinearGradientBrush bbr(RectF(6.0f, 14.0f, 48.0f, 37.0f),
+                                    Color(255, 248, 206, 92), Color(255, 214, 158, 34),
+                                    LinearGradientModeVertical);
+            g.FillPath(&bbr, &back);
+            GraphicsPath front;
+            PointF fpts[] = {
+                PointF(11.0f, 26.0f), PointF(59.0f, 26.0f),
+                PointF(54.0f, 52.0f), PointF(6.0f, 52.0f)
+            };
+            front.AddPolygon(fpts, 4);
+            LinearGradientBrush fbr(RectF(6.0f, 26.0f, 53.0f, 26.0f),
+                                    Color(255, 255, 232, 136), Color(255, 238, 182, 52),
+                                    LinearGradientModeVertical);
+            g.FillPath(&fbr, &front);
+            Pen fpen(Color(235, 168, 118, 22), 2.0f);
+            fpen.SetLineJoin(LineJoinRound);
+            g.DrawPath(&fpen, &back);
+            g.DrawPath(&fpen, &front);
+            break;
+        }
         default:
             draw_cpl_board(g, 5.0f, 7.0f, 54.0f, 52.0f);
             break;
@@ -1496,38 +1629,297 @@ std::unique_ptr<Bitmap> resample_bicubic(Bitmap& src, int target_px) {
     return dst;
 }
 
-// Extract native Windows System32 icon at the HIGHEST available resolution (256 -> 64 -> 48 -> 32)
-// and resample smoothly via GDI+ HighQualityBicubic.
+#ifndef LOAD_LIBRARY_AS_IMAGE_RESOURCE
+#define LOAD_LIBRARY_AS_IMAGE_RESOURCE 0x00000020
+#endif
+
+#pragma pack(push, 2)
+struct GrpIconDirHeader {
+    uint16_t reserved;
+    uint16_t type;
+    uint16_t count;
+};
+struct GrpIconDirEntry {
+    uint8_t  width;       // 0 means 256 px
+    uint8_t  height;      // 0 means 256 px
+    uint8_t  color_count;
+    uint8_t  reserved;
+    uint16_t planes;
+    uint16_t bit_count;
+    uint32_t bytes_in_res;
+    uint16_t icon_id;
+};
+#pragma pack(pop)
+
+static_assert(sizeof(GrpIconDirHeader) == 6, "GRPICONDIR header size");
+static_assert(sizeof(GrpIconDirEntry) == 14, "GRPICONDIRENTRY size");
+
+bool is_png_signature(const uint8_t* data, size_t len) {
+    static constexpr uint8_t kSig[8] = {0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+    return data && len >= 8 && std::memcmp(data, kSig, 8) == 0;
+}
+
+// Reject completely empty / blank placeholder system icons (e.g. Win 11 removed CLSID slots).
+bool bitmap_has_visible_pixels(Bitmap& bmp) {
+    const int w = static_cast<int>(bmp.GetWidth());
+    const int h = static_cast<int>(bmp.GetHeight());
+    if (w < 8 || h < 8 || w > 1024 || h > 1024) return false;
+    Rect rc(0, 0, w, h);
+    BitmapData bd{};
+    if (bmp.LockBits(&rc, ImageLockModeRead, PixelFormat32bppPARGB, &bd) != Gdiplus::Ok) {
+        return false;
+    }
+    int visible = 0;
+    const auto* base = static_cast<const uint8_t*>(bd.Scan0);
+    for (int y = 0; y < h && visible < 4; ++y) {
+        const uint8_t* row = base + y * bd.Stride;
+        for (int x = 0; x < w; ++x) {
+            if (row[x * 4 + 3] > 20) {
+                if (++visible >= 4) break;
+            }
+        }
+    }
+    bmp.UnlockBits(&bd);
+    return visible >= 4;
+}
+
+// Copy an owned PixelFormat32bppPARGB clone at exact 1:1 dimensions (zero filtering blur)
+// or high-quality bicubic resample when dimensions differ.
+std::unique_ptr<Bitmap> finalize_icon_bitmap(Bitmap& src, int target_px) {
+    const int sw = static_cast<int>(src.GetWidth());
+    const int sh = static_cast<int>(src.GetHeight());
+    if (sw <= 0 || sh <= 0) return nullptr;
+    if (sw == target_px && sh == target_px) {
+        auto dst = std::make_unique<Bitmap>(target_px, target_px, PixelFormat32bppPARGB);
+        Graphics g(dst.get());
+        g.SetCompositingMode(CompositingModeSourceCopy);
+        g.SetInterpolationMode(Gdiplus::InterpolationModeNearestNeighbor);
+        g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+        g.DrawImage(&src, 0, 0, target_px, target_px);
+        return bitmap_has_visible_pixels(*dst) ? std::move(dst) : nullptr;
+    }
+    auto dst = resample_bicubic(src, target_px);
+    return (dst && bitmap_has_visible_pixels(*dst)) ? std::move(dst) : nullptr;
+}
+
+// Decode raw PNG bytes from memory via IStream + GDI+ into an owned PARGB Bitmap.
+std::unique_ptr<Bitmap> load_png_bytes_bitmap(const uint8_t* data, size_t len, int target_px) {
+    if (!g_gdip_ready || !data || len < 24 || !is_png_signature(data, len)) return nullptr;
+    std::unique_ptr<Bitmap> out;
+    seh::run("load_png_bytes", [&]() {
+        HGLOBAL hmem = GlobalAlloc(GMEM_MOVEABLE, len);
+        if (!hmem) return;
+        void* ptr = GlobalLock(hmem);
+        if (!ptr) {
+            GlobalFree(hmem);
+            return;
+        }
+        std::memcpy(ptr, data, len);
+        GlobalUnlock(hmem);
+
+        IStream* stm = nullptr;
+        if (FAILED(CreateStreamOnHGlobal(hmem, TRUE, &stm)) || !stm) {
+            GlobalFree(hmem);
+            return;
+        }
+        {
+            Bitmap src(stm, FALSE);
+            if (src.GetLastStatus() == Gdiplus::Ok && src.GetWidth() > 0 && src.GetHeight() > 0) {
+                out = finalize_icon_bitmap(src, target_px);
+            }
+        }
+        stm->Release();
+    });
+    return out;
+}
+
+// Authentic Windows 7/8.1 UAC shield extracted from win7-action-center-recreation.wh.cpp:
+// uses pixel-hinted native 16x16 PNG at <= 16 px (1:1 crisp!), and 64x64 PNG above 16 px.
+std::unique_ptr<Bitmap> load_embedded_uac_shield_bitmap(int target_px) {
+    target_px = std::clamp(target_px, 12, 256);
+    if (target_px <= 16) {
+        if (auto b = load_png_bytes_bitmap(embedded::kUacShield16Png, embedded::kUacShield16PngSize, target_px)) {
+            return b;
+        }
+    }
+    return load_png_bytes_bitmap(embedded::kUacShield64Png, embedded::kUacShield64PngSize, target_px);
+}
+
+// Authentic 32x32 Windows 7/8.1 waving blue Action Center flag extracted from
+// win7-action-center-recreation.wh.cpp (1:1 crisp at 32 px, smooth bicubic otherwise).
+std::unique_ptr<Bitmap> load_embedded_action_center_bitmap(int target_px) {
+    target_px = std::clamp(target_px, 12, 256);
+    return load_png_bytes_bitmap(embedded::kActionCenterFlag32Png,
+                                 embedded::kActionCenterFlag32PngSize, target_px);
+}
+
+// Extract the single best native RT_ICON frame from an RT_GROUP_ICON inside a PE resource
+// module (.mun or .dll) loaded as a datafile — avoiding PrivateExtractIconsW's blurry
+// intermediate upscaling (e.g. 48 -> 256 -> 32).
+std::unique_ptr<Bitmap> extract_group_icon_from_pe(const std::wstring& pe_path,
+                                                   uint16_t res_id, int target_px) {
+    DWORD attrs = GetFileAttributesW(pe_path.c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0) return nullptr;
+
+    HMODULE hmod = LoadLibraryExW(pe_path.c_str(), nullptr,
+                                  LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+    if (!hmod) return nullptr;
+
+    std::unique_ptr<Bitmap> out;
+    HRSRC hgrp = FindResourceW(hmod, MAKEINTRESOURCEW(res_id), RT_GROUP_ICON);
+    if (hgrp) {
+        DWORD grp_sz = SizeofResource(hmod, hgrp);
+        HGLOBAL hres = (grp_sz >= sizeof(GrpIconDirHeader)) ? LoadResource(hmod, hgrp) : nullptr;
+        const auto* raw_grp = hres ? static_cast<const uint8_t*>(LockResource(hres)) : nullptr;
+        if (raw_grp && grp_sz >= sizeof(GrpIconDirHeader)) {
+            GrpIconDirHeader hdr{};
+            std::memcpy(&hdr, raw_grp, sizeof(hdr));
+            const size_t max_entries = (grp_sz - sizeof(GrpIconDirHeader)) / sizeof(GrpIconDirEntry);
+            const size_t count = std::min<size_t>(hdr.count, std::min<size_t>(max_entries, 64));
+
+            struct ScoredFrame {
+                int score = std::numeric_limits<int>::min();
+                uint16_t icon_id = 0;
+                int dim = 0;
+            } best;
+
+            for (size_t i = 0; i < count; ++i) {
+                GrpIconDirEntry ent{};
+                std::memcpy(&ent, raw_grp + sizeof(GrpIconDirHeader) + i * sizeof(GrpIconDirEntry), sizeof(ent));
+                const int w = (ent.width == 0) ? 256 : static_cast<int>(ent.width);
+                const int h = (ent.height == 0) ? 256 : static_cast<int>(ent.height);
+                if (w != h || w < 12) continue;
+
+                // Inspect actual RT_ICON payload header to tell PNG vs 32bpp vs legacy low-color
+                HRSRC hi_rsrc = FindResourceW(hmod, MAKEINTRESOURCEW(ent.icon_id), RT_ICON);
+                if (!hi_rsrc) continue;
+                DWORD hi_sz = SizeofResource(hmod, hi_rsrc);
+                if (hi_sz < 16) continue;
+                HGLOBAL hi_mem = LoadResource(hmod, hi_rsrc);
+                const auto* hi_raw = hi_mem ? static_cast<const uint8_t*>(LockResource(hi_mem)) : nullptr;
+                if (!hi_raw) continue;
+
+                bool is_png = is_png_signature(hi_raw, hi_sz);
+                int bpp = static_cast<int>(ent.bit_count);
+                if (is_png) {
+                    bpp = 32;
+                } else if (hi_sz >= sizeof(BITMAPINFOHEADER)) {
+                    BITMAPINFOHEADER bih{};
+                    std::memcpy(&bih, hi_raw, sizeof(bih));
+                    if (bih.biSize >= 40 && bih.biBitCount > 0) bpp = bih.biBitCount;
+                }
+
+                // Score: strongly prefer 32bpp RGBA/PNG; exact native size wins (1:1 hinted!),
+                // else smallest frame >= target_px (gentle downsample), else largest available.
+                int score = 0;
+                if (bpp >= 32) score += 100000;
+                else if (bpp >= 24) score += 40000;
+                else if (bpp >= 8) score += 10000;
+                else continue; // skip 1-bit / 4-bit Win95 masks when possible
+
+                if (w == target_px) {
+                    score += 50000; // exact pixel-hinted match!
+                } else if (w > target_px) {
+                    // Prefer closest downsample (e.g. 48 -> 36 beats 256 -> 36; 256 -> 64 is great)
+                    score += 30000 - (w - target_px) * 10;
+                    if (is_png) score += 200;
+                } else {
+                    // Upscaling penalty — still prefer the largest smaller frame
+                    score += w * 100 - (target_px - w) * 200;
+                }
+
+                if (score > best.score) {
+                    best = {score, ent.icon_id, w};
+                }
+            }
+
+            if (best.icon_id != 0) {
+                HRSRC hi_rsrc = FindResourceW(hmod, MAKEINTRESOURCEW(best.icon_id), RT_ICON);
+                DWORD hi_sz = hi_rsrc ? SizeofResource(hmod, hi_rsrc) : 0;
+                HGLOBAL hi_mem = (hi_rsrc && hi_sz >= 16) ? LoadResource(hmod, hi_rsrc) : nullptr;
+                const auto* hi_raw = hi_mem ? static_cast<const uint8_t*>(LockResource(hi_mem)) : nullptr;
+                if (hi_raw) {
+                    if (is_png_signature(hi_raw, hi_sz)) {
+                        out = load_png_bytes_bitmap(hi_raw, hi_sz, target_px);
+                    } else {
+                        // CreateIconFromResourceEx requires a writable pointer per Win32 signature
+                        HICON hi = CreateIconFromResourceEx(
+                            const_cast<PBYTE>(hi_raw), hi_sz, TRUE, 0x00030000,
+                            best.dim, best.dim, LR_DEFAULTCOLOR);
+                        if (hi) {
+                            auto src = hicon_to_argb_bitmap(hi);
+                            DestroyIcon(hi);
+                            if (src) out = finalize_icon_bitmap(*src, target_px);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    FreeLibrary(hmod);
+    return out;
+}
+
+// Extract native Windows system icon from %SystemRoot%\SystemResources\<dll>.mun
+// (Windows 10 1903+ / Windows 11) or %SystemRoot%\System32\<dll> (Win 7 / 8.1 / 10)
+// at the exact best native frame, falling back to PrivateExtractIconsW.
 std::unique_ptr<Bitmap> extract_real_sys_icon_bitmap(const wchar_t* dll_name, int icon_index, int target_px) {
     if (!g_gdip_ready || !dll_name) return nullptr;
     std::unique_ptr<Bitmap> out;
     seh::run("extract_sys_icon", [&]() {
+        wchar_t windir[MAX_PATH]{};
+        UINT wn = GetWindowsDirectoryW(windir, MAX_PATH);
         wchar_t sysdir[MAX_PATH]{};
-        UINT n = GetSystemDirectoryW(sysdir, MAX_PATH);
-        if (n == 0 || n >= MAX_PATH - 32) return;
+        UINT sn = GetSystemDirectoryW(sysdir, MAX_PATH);
+        if (sn == 0 || sn >= MAX_PATH - 40) return;
 
+        // Negative icon_index is a stable Win32 RT_GROUP_ICON resource ID.
+        if (icon_index < 0 && icon_index > -65536) {
+            const uint16_t res_id = static_cast<uint16_t>(-icon_index);
+            // 1. Windows 10 1903+ / Windows 11 MUI-neutral resource container (.mun)
+            if (wn > 0 && wn < MAX_PATH - 64) {
+                std::wstring mun_path = std::wstring(windir) + L"\\SystemResources\\" + dll_name + L".mun";
+                if (auto bmp = extract_group_icon_from_pe(mun_path, res_id, target_px)) {
+                    out = std::move(bmp);
+                    return;
+                }
+            }
+            // 2. Classic System32 PE resource table (Win 7 / 8.1 / 10 / un-mun'd CPL & DLLs)
+            std::wstring dll_path = std::wstring(sysdir) + L"\\" + dll_name;
+            if (auto bmp = extract_group_icon_from_pe(dll_path, res_id, target_px)) {
+                out = std::move(bmp);
+                return;
+            }
+        }
+
+        // 3. Fallback via PrivateExtractIconsW (handles positive ordinals like control.exe,0
+        //    and automatic OS .mun redirection) at the closest canonical Windows icon size.
         std::wstring path = std::wstring(sysdir) + L"\\" + dll_name;
         DWORD attrs = GetFileAttributesW(path.c_str());
         if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0) return;
 
-        // Request high-res native frames first so GDI+ bicubic downsampling produces crisp edges.
-        const int candidates[] = {256, 64, 48, 32};
-        for (int req : candidates) {
-            if (req < target_px && target_px > 32) continue;
+        int canonical = 32;
+        if (target_px <= 16) canonical = 16;
+        else if (target_px <= 24) canonical = 24;
+        else if (target_px <= 32) canonical = 32;
+        else if (target_px <= 48) canonical = 48;
+        else if (target_px <= 64) canonical = 64;
+        else canonical = 256;
+
+        const int reqs[] = {canonical, 48, 32, 256};
+        for (int req : reqs) {
             HICON hi = nullptr;
             UINT id = 0;
             UINT got = PrivateExtractIconsW(path.c_str(), icon_index, req, req, &hi, &id, 1, LR_DEFAULTCOLOR);
             if (got >= 1 && hi) {
                 auto src = hicon_to_argb_bitmap(hi);
                 DestroyIcon(hi);
-                if (src && static_cast<int>(src->GetWidth()) >= 24) {
-                    if (static_cast<int>(src->GetWidth()) == target_px &&
-                        static_cast<int>(src->GetHeight()) == target_px) {
-                        out = std::move(src);
-                    } else {
-                        out = resample_bicubic(*src, target_px);
+                if (src) {
+                    if (auto fin = finalize_icon_bitmap(*src, target_px)) {
+                        out = std::move(fin);
+                        return;
                     }
-                    return;
                 }
             }
         }
@@ -1535,12 +1927,37 @@ std::unique_ptr<Bitmap> extract_real_sys_icon_bitmap(const wchar_t* dll_name, in
     return out;
 }
 
+struct SysIconCandidate {
+    const wchar_t* dll;
+    int idx;
+};
+
+template <size_t N>
+std::unique_ptr<Bitmap> extract_first_sys_icon(const SysIconCandidate (&cands)[N], int size_px) {
+    for (const auto& c : cands) {
+        if (auto bmp = extract_real_sys_icon_bitmap(c.dll, c.idx, size_px)) {
+            return bmp;
+        }
+    }
+    return nullptr;
+}
+
 // Render a 3x supersampled GDI+ vector glyph into a target_px x target_px PARGB Bitmap.
 std::unique_ptr<Bitmap> render_glyph_bitmap(ModIconIndex idx, int target_px) {
     if (!g_gdip_ready) return nullptr;
+    int clamped = std::clamp(target_px, 12, 256);
+
+    // Always prefer the authentic extracted Windows 7/8.1 PNGs from win7-action-center-recreation
+    // for the UAC shield and the Action Center waving blue flag (on both real Windows and Wine).
+    if (idx == ICON_UAC_SHIELD || idx == ICON_MOD_UAC_PROMPT) {
+        if (auto b = load_embedded_uac_shield_bitmap(clamped)) return b;
+    }
+    if (idx == ICON_MOD_ACTION_CENTER) {
+        if (auto b = load_embedded_action_center_bitmap(clamped)) return b;
+    }
+
     std::unique_ptr<Bitmap> out;
     seh::run("render_glyph_bitmap", [&]() {
-        int clamped = std::clamp(target_px, 12, 256);
         const int super_px = std::clamp(clamped * 3, 96, 256);
         Bitmap hi(super_px, super_px, PixelFormat32bppPARGB);
         {
@@ -1555,22 +1972,57 @@ std::unique_ptr<Bitmap> render_glyph_bitmap(ModIconIndex idx, int target_px) {
     return out;
 }
 
-// Extract the REAL Windows Control Panel icon (imageres.dll,-27 / control.exe,0 / shell32.dll,-22)
-// into a crisp GDI+ PARGB bitmap (nullptr under Wine or if missing).
+// Extract the REAL Windows Control Panel icon (shell32.dll,-22 / imageres.dll,-27 /
+// shell32.dll,-137 / control.exe,0) into a crisp GDI+ PARGB bitmap (nullptr under Wine).
 std::unique_ptr<Bitmap> load_real_cpl_bitmap(int size_px, bool is_wine) {
     if (is_wine) return nullptr;
-    struct Candidate { const wchar_t* dll; int idx; };
-    static constexpr Candidate kCands[] = {
-        {L"imageres.dll", -27},
-        {L"control.exe", 0},
+    static constexpr SysIconCandidate kCands[] = {
         {L"shell32.dll", -22},
+        {L"imageres.dll", -27},
+        {L"shell32.dll", -137},
+        {L"control.exe", 0},
     };
-    for (const auto& c : kCands) {
-        if (auto bmp = extract_real_sys_icon_bitmap(c.dll, c.idx, size_px)) {
-            return bmp;
+    return extract_first_sys_icon(kCands, size_px);
+}
+
+// Composite a crisp GDI+ overlay badge onto a native system icon (drawn at 2x then resampled).
+enum class BadgeKind { None, Revival, Redirect, MiniShield };
+
+std::unique_ptr<Bitmap> load_sys_icon_with_badge(const SysIconCandidate* cands, size_t count,
+                                                 int size_px, BadgeKind badge) {
+    if (badge == BadgeKind::None) {
+        for (size_t i = 0; i < count; ++i) {
+            if (auto bmp = extract_real_sys_icon_bitmap(cands[i].dll, cands[i].idx, size_px)) {
+                return bmp;
+            }
+        }
+        return nullptr;
+    }
+
+    const int super_px = std::clamp(size_px * 2, 64, 192);
+    std::unique_ptr<Bitmap> base;
+    for (size_t i = 0; i < count; ++i) {
+        if (auto bmp = extract_real_sys_icon_bitmap(cands[i].dll, cands[i].idx, super_px)) {
+            base = std::move(bmp);
+            break;
         }
     }
-    return nullptr;
+    if (!base) return nullptr;
+
+    seh::run("composite_icon_badge", [&]() {
+        Graphics g(base.get());
+        setup_hq(g);
+        float scale = static_cast<float>(super_px) / 64.0f;
+        g.ScaleTransform(scale, scale);
+        if (badge == BadgeKind::Revival) {
+            draw_revival_badge(g, 46.5f, 46.5f, 15.0f);
+        } else if (badge == BadgeKind::Redirect) {
+            draw_redirect_badge(g, 46.5f, 46.5f, 15.0f);
+        } else if (badge == BadgeKind::MiniShield) {
+            draw_uac_shield_shape(g, 36.0f, 30.0f, 25.0f, 31.0f);
+        }
+    });
+    return resample_bicubic(*base, size_px);
 }
 
 } // namespace
@@ -1623,33 +2075,195 @@ GdipIcon create_mod_applet_icon(HINSTANCE /*hinst*/, int /*app_icon_res_id*/,
     if (!g_gdip_ready) return {};
     size_px = std::clamp(size_px, 12, 256);
 
-    // Keep the genuine real Windows Control Panel icon (high-res 256px bicubic-resampled
-    // via GDI+) for the three core Control Panel meta-mods on real Windows, adding crisp
-    // GDI+ overlay badges to Revival & Redirect so every row stays instantly distinguishable.
-    if (!is_wine && (mod_id == "win7-legacy-applet-restorer" ||
-                     mod_id == "control-panel-revival" ||
-                     mod_id == "settings-to-control-panel")) {
-        const int super_px = std::clamp(size_px * 2, 64, 192);
-        if (auto base = load_real_cpl_bitmap(super_px, false)) {
-            if (mod_id == "control-panel-revival" || mod_id == "settings-to-control-panel") {
-                Graphics g(base.get());
-                setup_hq(g);
-                float scale = static_cast<float>(super_px) / 64.0f;
-                g.ScaleTransform(scale, scale);
-                if (mod_id == "control-panel-revival") {
-                    draw_revival_badge(g, 46.5f, 46.5f, 15.0f);
-                } else {
-                    draw_redirect_badge(g, 46.5f, 46.5f, 15.0f);
-                }
-            }
-            auto final_bmp = resample_bicubic(*base, size_px);
-            return bitmap_pargb_to_gdip_icon(*final_bmp);
+    // 1. Authentic extracted Windows 7/8.1 PNGs from win7-action-center-recreation.wh.cpp
+    //    (used on BOTH real Windows and Wine so UAC & Action Center are always exact).
+    if (mod_id == "win7-uac-recreation") {
+        if (auto bmp = load_embedded_uac_shield_bitmap(size_px)) {
+            return bitmap_pargb_to_gdip_icon(*bmp);
+        }
+    }
+    if (mod_id == "win7-action-center-recreation") {
+        if (auto bmp = load_embedded_action_center_bitmap(size_px)) {
+            return bitmap_pargb_to_gdip_icon(*bmp);
         }
     }
 
-    // All individual applet & optional shell icons are drawn with 3x supersampled GDI+
-    // Windows 7 Aero vector graphics — zero grainy/pixelated bitmaps on any Windows or DPI.
+    // 2. Native high-resolution Windows shell32.dll (and verified companion DLL) icons on real Windows.
+    //    Every resource ID below is a negative RT_GROUP_ICON ID verified across Windows 7, 8.1, 10, and 11.
+    if (!is_wine) {
+        std::unique_ptr<Bitmap> native_bmp;
+        if (mod_id == "win7-legacy-applet-restorer") {
+            native_bmp = load_real_cpl_bitmap(size_px, false);
+        } else if (mod_id == "control-panel-revival") {
+            static constexpr SysIconCandidate k[] = {
+                {L"shell32.dll", -22}, {L"imageres.dll", -27}, {L"shell32.dll", -137},
+            };
+            native_bmp = load_sys_icon_with_badge(k, 3, size_px, BadgeKind::Revival);
+        } else if (mod_id == "settings-to-control-panel") {
+            // shell32.dll,-16826 is the official Settings gear on Win 10/11; falls back to CPL on Win 8.1.
+            static constexpr SysIconCandidate k[] = {
+                {L"shell32.dll", -16826}, {L"shell32.dll", -22}, {L"imageres.dll", -114},
+            };
+            native_bmp = load_sys_icon_with_badge(k, 3, size_px, BadgeKind::Redirect);
+        } else if (mod_id == "win7-display-control-panel-restorer") {
+            static constexpr SysIconCandidate k[] = {
+                {L"shell32.dll", -16}, {L"imageres.dll", -109}, {L"shell32.dll", -35},
+            };
+            native_bmp = extract_first_sys_icon(k, size_px);
+        } else if (mod_id == "performance-info-tools-restorer") {
+            static constexpr SysIconCandidate k[] = {
+                {L"perfcentercpl.dll", -1}, {L"imageres.dll", -150}, {L"shell32.dll", -167}, {L"imageres.dll", -111},
+            };
+            native_bmp = extract_first_sys_icon(k, size_px);
+        } else if (mod_id == "windows-update-control-panel-restorer") {
+            static constexpr SysIconCandidate k[] = {
+                {L"shell32.dll", -16739}, {L"shell32.dll", -47}, {L"imageres.dll", -147},
+            };
+            native_bmp = extract_first_sys_icon(k, size_px);
+        } else if (mod_id == "win7-intl-control-panel-restorer") {
+            static constexpr SysIconCandidate k[] = {
+                {L"shell32.dll", -276}, {L"imageres.dll", -144}, {L"shell32.dll", -18},
+            };
+            native_bmp = extract_first_sys_icon(k, size_px);
+        } else if (mod_id == "win7-user-account-page-restorer") {
+            static constexpr SysIconCandidate k[] = {
+                {L"shell32.dll", -269}, {L"imageres.dll", -88}, {L"imageres.dll", -1029},
+            };
+            native_bmp = extract_first_sys_icon(k, size_px);
+        } else if (mod_id == "win11-home-group-restorer") {
+            // shell32.dll,-259 is the crisp classic Home Network house on Win 7/8.1/10/11
+            // (unlike imageres.dll,-1013 which became blank on Windows 11).
+            static constexpr SysIconCandidate k[] = {
+                {L"shell32.dll", -259}, {L"shell32.dll", -267},
+            };
+            native_bmp = extract_first_sys_icon(k, size_px);
+        } else if (mod_id == "win8-family-safety-applet-restorer") {
+            // shell32.dll,-16811 (two users + green safety check) is distinct from User Accounts on Win 8.1/10/11.
+            static constexpr SysIconCandidate kPrimary[] = {
+                {L"shell32.dll", -16811},
+            };
+            native_bmp = extract_first_sys_icon(kPrimary, size_px);
+            if (!native_bmp) {
+                static constexpr SysIconCandidate kFallback[] = {
+                    {L"shell32.dll", -279}, {L"shell32.dll", -269},
+                };
+                native_bmp = load_sys_icon_with_badge(kFallback, 2, size_px, BadgeKind::MiniShield);
+            }
+        } else if (mod_id == "language-applet-restorer") {
+            static constexpr SysIconCandidate k[] = {
+                {L"shell32.dll", -39}, {L"imageres.dll", -77},
+            };
+            native_bmp = extract_first_sys_icon(k, size_px);
+        } else if (mod_id == "win81-location-settings-restorer") {
+            // shell32.dll,-244 (Earth globe + direction arrow) stays intact across Win 7/8.1/10/11.
+            static constexpr SysIconCandidate k[] = {
+                {L"shell32.dll", -244}, {L"shell32.dll", -18},
+            };
+            native_bmp = extract_first_sys_icon(k, size_px);
+        } else if (mod_id == "win7-biometric-devices-restorer") {
+            static constexpr SysIconCandidate k[] = {
+                {L"biocpl.dll", -1}, {L"shell32.dll", -48}, {L"imageres.dll", -59}, {L"shell32.dll", -45},
+            };
+            native_bmp = extract_first_sys_icon(k, size_px);
+        } else if (mod_id == "win7-default-programs-applet-restorer") {
+            static constexpr SysIconCandidate k[] = {
+                {L"shell32.dll", -322}, {L"shell32.dll", -274}, {L"imageres.dll", -80}, {L"shell32.dll", -271},
+            };
+            native_bmp = extract_first_sys_icon(k, size_px);
+        } else if (mod_id == "win7-please-wait-restorer") {
+            // shell32.dll,-16741 (clock + spinning green arrow) stays consistent on Win 7/8.1/10/11
+            // (unlike shell32.dll,-16771 which became a box icon on Windows 11).
+            static constexpr SysIconCandidate k[] = {
+                {L"shell32.dll", -16741}, {L"shell32.dll", -35},
+            };
+            native_bmp = extract_first_sys_icon(k, size_px);
+        } else if (mod_id == "win7-network-flyout-recreation") {
+            static constexpr SysIconCandidate k[] = {
+                {L"shell32.dll", -18}, {L"shell32.dll", -273}, {L"imageres.dll", -25}, {L"shell32.dll", -175},
+            };
+            native_bmp = extract_first_sys_icon(k, size_px);
+        }
+
+        if (native_bmp) {
+            return bitmap_pargb_to_gdip_icon(*native_bmp);
+        }
+    }
+
+    // 3. Clean 3x supersampled GDI+ Windows 7 Aero fallback (used under Wine or if a DLL resource is absent).
     return create_glyph_icon(icon_index_for_mod(mod_id), size_px);
+}
+
+GdipIcon create_ui_icon(ModIconIndex idx, int size_px, bool is_wine) {
+    if (!g_gdip_ready) return {};
+    size_px = std::clamp(size_px, 12, 256);
+
+    // UAC shield ALWAYS uses the authentic Windows 7/8.1 PNG extracted from win7-action-center-recreation.
+    if (idx == ICON_UAC_SHIELD || idx == ICON_MOD_UAC_PROMPT) {
+        if (auto bmp = load_embedded_uac_shield_bitmap(size_px)) {
+            return bitmap_pargb_to_gdip_icon(*bmp);
+        }
+    }
+
+    if (!is_wine) {
+        std::unique_ptr<Bitmap> native_bmp;
+        switch (idx) {
+            case ICON_APPLET_CLASSIC:
+                native_bmp = load_real_cpl_bitmap(size_px, false);
+                break;
+            case ICON_TOOL_DOWNLOAD: {
+                static constexpr SysIconCandidate k[] = {{L"shell32.dll", -231}, {L"imageres.dll", -184}};
+                native_bmp = extract_first_sys_icon(k, size_px);
+                break;
+            }
+            case ICON_TOOL_SAVE: {
+                static constexpr SysIconCandidate k[] = {{L"shell32.dll", -16761}, {L"shell32.dll", -165}};
+                native_bmp = extract_first_sys_icon(k, size_px);
+                break;
+            }
+            case ICON_TOOL_RESTORE: {
+                static constexpr SysIconCandidate k[] = {{L"shell32.dll", -16803}, {L"shell32.dll", -16741}};
+                native_bmp = extract_first_sys_icon(k, size_px);
+                break;
+            }
+            case ICON_TOOL_SCRIPT: {
+                static constexpr SysIconCandidate k[] = {{L"shell32.dll", -153}, {L"shell32.dll", -151}};
+                native_bmp = extract_first_sys_icon(k, size_px);
+                break;
+            }
+            case ICON_TOOL_FOLDER: {
+                static constexpr SysIconCandidate k[] = {{L"shell32.dll", -5}, {L"imageres.dll", -4}};
+                native_bmp = extract_first_sys_icon(k, size_px);
+                break;
+            }
+            case ICON_STATUS_OK: {
+                static constexpr SysIconCandidate k[] = {{L"imageres.dll", -1400}, {L"shell32.dll", -16810}, {L"imageres.dll", -106}};
+                native_bmp = extract_first_sys_icon(k, size_px);
+                break;
+            }
+            case ICON_STATUS_WARN: {
+                static constexpr SysIconCandidate k[] = {{L"imageres.dll", -84}, {L"shell32.dll", -16747}};
+                native_bmp = extract_first_sys_icon(k, size_px);
+                break;
+            }
+            case ICON_STATUS_ERR: {
+                static constexpr SysIconCandidate k[] = {{L"imageres.dll", -98}, {L"shell32.dll", -240}};
+                native_bmp = extract_first_sys_icon(k, size_px);
+                break;
+            }
+            case ICON_STATUS_UPDATE: {
+                static constexpr SysIconCandidate k[] = {{L"shell32.dll", -16739}, {L"shell32.dll", -47}};
+                native_bmp = extract_first_sys_icon(k, size_px);
+                break;
+            }
+            default:
+                break;
+        }
+        if (native_bmp) {
+            return bitmap_pargb_to_gdip_icon(*native_bmp);
+        }
+    }
+
+    return create_glyph_icon(idx, size_px);
 }
 
 GdipIcon create_glyph_icon(ModIconIndex idx, int size_px) {
