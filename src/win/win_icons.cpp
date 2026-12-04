@@ -1733,24 +1733,83 @@ std::unique_ptr<Bitmap> load_png_bytes_bitmap(const uint8_t* data, size_t len, i
     return out;
 }
 
-// Authentic Windows 7/8.1 UAC shield extracted from win7-action-center-recreation.wh.cpp:
-// uses pixel-hinted native 16x16 PNG at <= 16 px (1:1 crisp!), and 64x64 PNG above 16 px.
-std::unique_ptr<Bitmap> load_embedded_uac_shield_bitmap(int target_px) {
-    target_px = std::clamp(target_px, 12, 256);
-    if (target_px <= 16) {
-        if (auto b = load_png_bytes_bitmap(embedded::kUacShield16Png, embedded::kUacShield16PngSize, target_px)) {
-            return b;
+// Pure-C++ RFC 4648 Base64 decoder (zero extra DLL imports, bounds-safe).
+std::vector<uint8_t> decode_base64(const char* b64) {
+    std::vector<uint8_t> out;
+    if (!b64) return out;
+    const size_t len = std::strlen(b64);
+    if (len < 4) return out;
+    out.reserve((len / 4) * 3);
+
+    auto val = [](unsigned char c) noexcept -> int {
+        if (c >= 'A' && c <= 'Z') return c - 'A';
+        if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+        if (c >= '0' && c <= '9') return c - '0' + 52;
+        if (c == '+') return 62;
+        if (c == '/') return 63;
+        return -1;
+    };
+
+    uint32_t acc = 0;
+    int bits = -8;
+    for (size_t i = 0; i < len; ++i) {
+        const unsigned char c = static_cast<unsigned char>(b64[i]);
+        if (c == '=') break;
+        const int v = val(c);
+        if (v < 0) continue; // ignore whitespace if any
+        acc = (acc << 6) | static_cast<uint32_t>(v);
+        bits += 6;
+        if (bits >= 0) {
+            out.push_back(static_cast<uint8_t>((acc >> bits) & 0xFFu));
+            bits -= 8;
         }
     }
-    return load_png_bytes_bitmap(embedded::kUacShield64Png, embedded::kUacShield64PngSize, target_px);
+    return out;
 }
 
-// Authentic 32x32 Windows 7/8.1 waving blue Action Center flag extracted from
-// win7-action-center-recreation.wh.cpp (1:1 crisp at 32 px, smooth bicubic otherwise).
-std::unique_ptr<Bitmap> load_embedded_action_center_bitmap(int target_px) {
+// Decode an embedded authentic Windows 7 Base64 PNG asset at the best pixel-hinted frame.
+std::unique_ptr<Bitmap> load_embedded_win7_bitmap(embedded::IconAsset asset, int target_px) {
     target_px = std::clamp(target_px, 12, 256);
-    return load_png_bytes_bitmap(embedded::kActionCenterFlag32Png,
-                                 embedded::kActionCenterFlag32PngSize, target_px);
+    const char* b64 = embedded::select_best_b64(asset, target_px);
+    if (!b64) return nullptr;
+    auto bytes = decode_base64(b64);
+    if (bytes.size() < 24) return nullptr;
+    return load_png_bytes_bitmap(bytes.data(), bytes.size(), target_px);
+}
+
+bool embedded_asset_for_glyph(ModIconIndex idx, embedded::IconAsset& out_asset) noexcept {
+    using A = embedded::IconAsset;
+    switch (idx) {
+        case ICON_APPLET_CLASSIC:     out_asset = A::ControlPanel;  return true;
+        case ICON_APPLET_EXTRA:       out_asset = A::ControlPanel;  return true;
+        case ICON_APPLET_REDIRECT:    out_asset = A::SettingsGears; return true;
+        case ICON_MOD_DISPLAY:        out_asset = A::Display;       return true;
+        case ICON_MOD_PERF:           out_asset = A::Performance;   return true;
+        case ICON_MOD_UPDATE:         out_asset = A::WindowsUpdate; return true;
+        case ICON_MOD_REGION:         out_asset = A::Region;        return true;
+        case ICON_MOD_USER:           out_asset = A::UserAccounts;  return true;
+        case ICON_MOD_HOMEGROUP:      out_asset = A::Homegroup;     return true;
+        case ICON_MOD_FAMILY:         out_asset = A::FamilySafety;  return true;
+        case ICON_MOD_LANGUAGE:       out_asset = A::Language;      return true;
+        case ICON_MOD_LOCATION:       out_asset = A::Location;      return true;
+        case ICON_MOD_BIOMETRIC:      out_asset = A::Biometric;     return true;
+        case ICON_MOD_DEFAULTS:       out_asset = A::DefaultProgs;  return true;
+        case ICON_MOD_PLEASEWAIT:     out_asset = A::PleaseWait;    return true;
+        case ICON_MOD_NETWORK_FLYOUT: out_asset = A::NetworkFlyout; return true;
+        case ICON_MOD_ACTION_CENTER:  out_asset = A::ActionCenter;  return true;
+        case ICON_MOD_UAC_PROMPT:
+        case ICON_UAC_SHIELD:         out_asset = A::UacShield;     return true;
+        case ICON_TOOL_DOWNLOAD:      out_asset = A::ToolDownload;  return true;
+        case ICON_TOOL_SAVE:          out_asset = A::ToolSave;      return true;
+        case ICON_TOOL_RESTORE:       out_asset = A::ToolRestore;   return true;
+        case ICON_TOOL_SCRIPT:        out_asset = A::ToolScript;    return true;
+        case ICON_TOOL_FOLDER:        out_asset = A::ToolFolder;    return true;
+        case ICON_STATUS_OK:          out_asset = A::StatusOk;      return true;
+        case ICON_STATUS_WARN:        out_asset = A::StatusWarn;    return true;
+        case ICON_STATUS_ERR:         out_asset = A::StatusErr;     return true;
+        case ICON_STATUS_UPDATE:      out_asset = A::StatusUpdate;  return true;
+        default: return false;
+    }
 }
 
 // Extract the single best native RT_ICON frame from an RT_GROUP_ICON inside a PE resource
@@ -1942,18 +2001,45 @@ std::unique_ptr<Bitmap> extract_first_sys_icon(const SysIconCandidate (&cands)[N
     return nullptr;
 }
 
-// Render a 3x supersampled GDI+ vector glyph into a target_px x target_px PARGB Bitmap.
+// Composite a crisp GDI+ overlay badge onto an icon bitmap (drawn at 2x then resampled).
+enum class BadgeKind { None, Revival, Redirect, MiniShield };
+
+std::unique_ptr<Bitmap> composite_badge_onto_embedded(embedded::IconAsset asset,
+                                                      int size_px, BadgeKind badge) {
+    if (badge == BadgeKind::None) {
+        return load_embedded_win7_bitmap(asset, size_px);
+    }
+    const int super_px = std::clamp(size_px * 2, 64, 128);
+    auto base = load_embedded_win7_bitmap(asset, super_px);
+    if (!base) return nullptr;
+    seh::run("composite_embedded_badge", [&]() {
+        Graphics g(base.get());
+        setup_hq(g);
+        float scale = static_cast<float>(super_px) / 64.0f;
+        g.ScaleTransform(scale, scale);
+        if (badge == BadgeKind::Revival) {
+            draw_revival_badge(g, 46.5f, 46.5f, 15.0f);
+        } else if (badge == BadgeKind::Redirect) {
+            draw_redirect_badge(g, 46.5f, 46.5f, 15.0f);
+        } else if (badge == BadgeKind::MiniShield) {
+            draw_uac_shield_shape(g, 36.0f, 30.0f, 25.0f, 31.0f);
+        }
+    });
+    return resample_bicubic(*base, size_px);
+}
+
+// Render an icon into a target_px x target_px PARGB Bitmap: prefers the embedded
+// authentic Windows 7 Base64 PNG frame, falling back to the 3x supersampled GDI+ glyph.
 std::unique_ptr<Bitmap> render_glyph_bitmap(ModIconIndex idx, int target_px) {
     if (!g_gdip_ready) return nullptr;
     int clamped = std::clamp(target_px, 12, 256);
 
-    // Always prefer the authentic extracted Windows 7/8.1 PNGs from win7-action-center-recreation
-    // for the UAC shield and the Action Center waving blue flag (on both real Windows and Wine).
-    if (idx == ICON_UAC_SHIELD || idx == ICON_MOD_UAC_PROMPT) {
-        if (auto b = load_embedded_uac_shield_bitmap(clamped)) return b;
-    }
-    if (idx == ICON_MOD_ACTION_CENTER) {
-        if (auto b = load_embedded_action_center_bitmap(clamped)) return b;
+    embedded::IconAsset asset{};
+    if (embedded_asset_for_glyph(idx, asset)) {
+        BadgeKind badge = BadgeKind::None;
+        if (idx == ICON_APPLET_EXTRA) badge = BadgeKind::Revival;
+        else if (idx == ICON_APPLET_REDIRECT) badge = BadgeKind::Redirect;
+        if (auto b = composite_badge_onto_embedded(asset, clamped, badge)) return b;
     }
 
     std::unique_ptr<Bitmap> out;
@@ -1984,9 +2070,6 @@ std::unique_ptr<Bitmap> load_real_cpl_bitmap(int size_px, bool is_wine) {
     };
     return extract_first_sys_icon(kCands, size_px);
 }
-
-// Composite a crisp GDI+ overlay badge onto a native system icon (drawn at 2x then resampled).
-enum class BadgeKind { None, Revival, Redirect, MiniShield };
 
 std::unique_ptr<Bitmap> load_sys_icon_with_badge(const SysIconCandidate* cands, size_t count,
                                                  int size_px, BadgeKind badge) {
@@ -2056,6 +2139,11 @@ ModIconIndex icon_index_for_mod(const std::string& mod_id) {
 GdipIcon create_real_control_panel_icon(HINSTANCE /*hinst*/, int /*resource_id*/, int size_px, bool is_wine) {
     if (!g_gdip_ready) return {};
     size_px = std::clamp(size_px, 12, 256);
+    // 1. Authentic embedded Windows 7 Control Panel (imageres.dll,-27) at exact pixel-hinted size.
+    if (auto bmp = load_embedded_win7_bitmap(embedded::IconAsset::ControlPanel, size_px)) {
+        return bitmap_pargb_to_gdip_icon(*bmp);
+    }
+    // 2. Host OS PE fallback, then 3x GDI+ vector glyph.
     if (auto real_bmp = load_real_cpl_bitmap(size_px, is_wine)) {
         return bitmap_pargb_to_gdip_icon(*real_bmp);
     }
@@ -2075,21 +2163,21 @@ GdipIcon create_mod_applet_icon(HINSTANCE /*hinst*/, int /*app_icon_res_id*/,
     if (!g_gdip_ready) return {};
     size_px = std::clamp(size_px, 12, 256);
 
-    // 1. Authentic extracted Windows 7/8.1 PNGs from win7-action-center-recreation.wh.cpp
-    //    (used on BOTH real Windows and Wine so UAC & Action Center are always exact).
-    if (mod_id == "win7-uac-recreation") {
-        if (auto bmp = load_embedded_uac_shield_bitmap(size_px)) {
-            return bitmap_pargb_to_gdip_icon(*bmp);
-        }
-    }
-    if (mod_id == "win7-action-center-recreation") {
-        if (auto bmp = load_embedded_action_center_bitmap(size_px)) {
+    // 1. Authentic embedded Windows 7 Aero Base64 PNG icons (pixel-hinted exact frames)
+    //    so all 18 mods render consistently with classic Windows 7 icons on Win 8.1/10/11 & Wine
+    //    instead of flat or remapped Windows 11 shell32.dll.mun replacements.
+    const ModIconIndex gidx = icon_index_for_mod(mod_id);
+    embedded::IconAsset asset{};
+    if (embedded_asset_for_glyph(gidx, asset)) {
+        BadgeKind badge = BadgeKind::None;
+        if (mod_id == "control-panel-revival") badge = BadgeKind::Revival;
+        else if (mod_id == "settings-to-control-panel") badge = BadgeKind::Redirect;
+        if (auto bmp = composite_badge_onto_embedded(asset, size_px, badge)) {
             return bitmap_pargb_to_gdip_icon(*bmp);
         }
     }
 
-    // 2. Native high-resolution Windows shell32.dll (and verified companion DLL) icons on real Windows.
-    //    Every resource ID below is a negative RT_GROUP_ICON ID verified across Windows 7, 8.1, 10, and 11.
+    // 2. Native host system DLL fallback (if embedded PNG decode ever fails).
     if (!is_wine) {
         std::unique_ptr<Bitmap> native_bmp;
         if (mod_id == "win7-legacy-applet-restorer") {
@@ -2197,9 +2285,14 @@ GdipIcon create_ui_icon(ModIconIndex idx, int size_px, bool is_wine) {
     if (!g_gdip_ready) return {};
     size_px = std::clamp(size_px, 12, 256);
 
-    // UAC shield ALWAYS uses the authentic Windows 7/8.1 PNG extracted from win7-action-center-recreation.
-    if (idx == ICON_UAC_SHIELD || idx == ICON_MOD_UAC_PROMPT) {
-        if (auto bmp = load_embedded_uac_shield_bitmap(size_px)) {
+    // 1. Authentic embedded Windows 7 Aero Base64 PNG icons (pixel-hinted exact frames:
+    //    16x16 sidebar tools & UAC button shield, 24x24 status banners, 48x48 Control Panel).
+    embedded::IconAsset asset{};
+    if (embedded_asset_for_glyph(idx, asset)) {
+        BadgeKind badge = BadgeKind::None;
+        if (idx == ICON_APPLET_EXTRA) badge = BadgeKind::Revival;
+        else if (idx == ICON_APPLET_REDIRECT) badge = BadgeKind::Redirect;
+        if (auto bmp = composite_badge_onto_embedded(asset, size_px, badge)) {
             return bitmap_pargb_to_gdip_icon(*bmp);
         }
     }

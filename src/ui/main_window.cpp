@@ -852,7 +852,7 @@ void MainWindow::layout(int cw, int ch) {
     RECT sb_rc{};
     GetWindowRect(hStatus_, &sb_rc);
     int sb_h = std::max(th_.sx(22), static_cast<int>(sb_rc.bottom - sb_rc.top));
-    int parts[3] = {cw - th_.sx(470), cw - th_.sx(265), -1};
+    int parts[3] = {cw - th_.sx(545), cw - th_.sx(255), -1};
     if (parts[0] < th_.sx(160)) { parts[0] = cw / 2; parts[1] = (cw * 3) / 4; }
     SendMessageW(hStatus_, SB_SETPARTS, 3, reinterpret_cast<LPARAM>(parts));
 
