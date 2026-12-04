@@ -5,6 +5,8 @@
 #endif
 #include <windows.h>
 
+namespace cpl::win { struct GdipIcon; }
+
 namespace cpl::ui {
 
 // Windows 7 Control Panel inspired palette with automatic High-Contrast system-color fallback.
@@ -129,13 +131,13 @@ void fill_gradient_h(HDC hdc, const RECT& rc, COLORREF left, COLORREF right);
 void draw_frame_rect(HDC hdc, const RECT& rc, COLORREF color);
 void draw_round_box(HDC hdc, const RECT& rc, int radius, COLORREF fill, COLORREF border);
 
-// Owner-draw helpers for Win7 sidebar link button and Win7 primary blue button.
+// Owner-draw helpers for Win7 sidebar link button and Win7 primary blue button (icons rendered via GDI+).
 void paint_sidebar_button(HDC hdc, const RECT& rc, const wchar_t* text,
                           bool active, bool hovered, bool pressed, bool disabled,
-                          bool focused, HICON opt_icon, const Theme& th);
+                          bool focused, const win::GdipIcon* opt_icon, const Theme& th);
 void paint_primary_button(HDC hdc, const RECT& rc, const wchar_t* text,
                           bool hovered, bool pressed, bool disabled,
-                          bool focused, HICON opt_icon, const Theme& th);
+                          bool focused, const win::GdipIcon* opt_icon, const Theme& th);
 void paint_header_pill_button(HDC hdc, const RECT& rc, const wchar_t* text,
                               bool hovered, bool pressed, bool active,
                               bool focused, const Theme& th);

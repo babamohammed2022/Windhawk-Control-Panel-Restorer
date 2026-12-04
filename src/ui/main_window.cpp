@@ -1796,7 +1796,7 @@ LRESULT MainWindow::wnd_proc(UINT msg, WPARAM wp, LPARAM lp) {
                 bool show_shield = install_.can_run_cli() && install_.writes_require_admin() && !host_.is_elevated &&
                                    (id == IDC_BANNER_PRIMARY || id == IDC_BTN_APPLY);
                 paint_primary_button(dis->hDC, dis->rcItem, txt, hovered, pressed, disabled, focused,
-                                     show_shield ? icon_shield_.hicon : nullptr, th_);
+                                     show_shield ? &icon_shield_ : nullptr, th_);
                 return TRUE;
             }
             break;

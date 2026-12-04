@@ -2379,6 +2379,29 @@ void draw_gdip_icon(HDC hdc, const GdipIcon& ic, int x, int y, int dst_size) {
     const int dw = (dst_size > 0) ? dst_size : ic.width;
     const int dh = (dst_size > 0) ? dst_size : ic.height;
     if (ic.hbmp_pargb && ic.width > 0 && ic.height > 0) {
+        // When scaling is needed and GDI+ is active, draw with GDI+ HighQualityBicubic
+        // wrapped with TileFlipXY to eliminate edge halos and GDI nearest/bilinear jaggies.
+        if (g_gdip_ready && (dw != ic.width || dh != ic.height)) {
+            DIBSECTION ds{};
+            if (GetObjectW(ic.hbmp_pargb, sizeof(ds), &ds) == sizeof(ds) && ds.dsBm.bmBits) {
+                const int stride = ic.width * 4;
+                Bitmap src(ic.width, ic.height, stride, PixelFormat32bppPARGB,
+                           static_cast<BYTE*>(ds.dsBm.bmBits));
+                if (src.GetLastStatus() == Gdiplus::Ok) {
+                    Graphics g(hdc);
+                    g.SetCompositingMode(Gdiplus::CompositingModeSourceOver);
+                    g.SetCompositingQuality(Gdiplus::CompositingQualityHighQuality);
+                    g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+                    g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+                    g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+                    Gdiplus::ImageAttributes ia;
+                    ia.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
+                    g.DrawImage(&src, Gdiplus::Rect(x, y, dw, dh), 0, 0, ic.width, ic.height, Gdiplus::UnitPixel, &ia);
+                    return;
+                }
+            }
+        }
+        // Exact 1:1 premultiplied 32bpp ARGB GDI+ bitmap blit via AlphaBlend (lossless, zero blur).
         HDC mem = CreateCompatibleDC(hdc);
         if (mem) {
             HGDIOBJ old = SelectObject(mem, ic.hbmp_pargb);
@@ -2390,6 +2413,16 @@ void draw_gdip_icon(HDC hdc, const GdipIcon& ic, int x, int y, int dst_size) {
             AlphaBlend(hdc, x, y, dw, dh, mem, 0, 0, ic.width, ic.height, bf);
             SelectObject(mem, old);
             DeleteDC(mem);
+            return;
+        }
+    }
+    if (g_gdip_ready && ic.hicon) {
+        Gdiplus::Bitmap src(ic.hicon);
+        if (src.GetLastStatus() == Gdiplus::Ok) {
+            Gdiplus::Graphics g(hdc);
+            g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+            g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+            g.DrawImage(&src, Gdiplus::Rect(x, y, dw, dh));
             return;
         }
     }

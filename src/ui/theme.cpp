@@ -250,7 +250,7 @@ void draw_round_box(HDC hdc, const RECT& rc, int radius, COLORREF fill, COLORREF
 
 void paint_sidebar_button(HDC hdc, const RECT& rc, const wchar_t* text,
                           bool active, bool hovered, bool pressed, bool disabled,
-                          bool focused, HICON opt_icon, const Theme& th) {
+                          bool focused, const win::GdipIcon* opt_icon, const Theme& th) {
     // Match underlying vertical sidebar tone seamlessly
     fill_gradient_v(hdc, rc, th.side_mid, th.side_mid);
 
@@ -269,10 +269,10 @@ void paint_sidebar_button(HDC hdc, const RECT& rc, const wchar_t* text,
     }
 
     int left_pad = th.sx(10);
-    if (opt_icon) {
+    if (opt_icon && opt_icon->valid()) {
         int isz = th.sx(16);
         int iy = rc.top + (rc.bottom - rc.top - isz) / 2;
-        DrawIconEx(hdc, rc.left + left_pad, iy, opt_icon, isz, isz, 0, nullptr, DI_NORMAL);
+        win::draw_gdip_icon(hdc, *opt_icon, rc.left + left_pad, iy, isz);
         left_pad += isz + th.sx(6);
     }
 
@@ -295,7 +295,7 @@ void paint_sidebar_button(HDC hdc, const RECT& rc, const wchar_t* text,
 
 void paint_primary_button(HDC hdc, const RECT& rc, const wchar_t* text,
                           bool hovered, bool pressed, bool disabled,
-                          bool focused, HICON opt_icon, const Theme& th) {
+                          bool focused, const win::GdipIcon* opt_icon, const Theme& th) {
     if (disabled) {
         win::gdip_fill_round_rect(hdc, rc, static_cast<float>(th.sx(4)),
                                   th.btn_pri_dis_bg, 255, th.card_border, 255, 1.0f);
@@ -314,14 +314,14 @@ void paint_primary_button(HDC hdc, const RECT& rc, const wchar_t* text,
     SetTextColor(hdc, disabled ? th.btn_pri_dis_fg : RGB(255, 255, 255));
 
     RECT trc = rc;
-    if (opt_icon) {
+    if (opt_icon && opt_icon->valid()) {
         int isz = th.sx(16);
         SIZE tsz{};
         GetTextExtentPoint32W(hdc, text, static_cast<int>(wcslen(text)), &tsz);
         int total_w = isz + th.sx(6) + tsz.cx;
         int start_x = rc.left + std::max(th.sx(8), (static_cast<int>(rc.right - rc.left) - total_w) / 2);
         int iy = rc.top + (rc.bottom - rc.top - isz) / 2;
-        DrawIconEx(hdc, start_x, iy, opt_icon, isz, isz, 0, nullptr, DI_NORMAL);
+        win::draw_gdip_icon(hdc, *opt_icon, start_x, iy, isz);
         trc.left = start_x + isz + th.sx(6);
         DrawTextW(hdc, text, -1, &trc, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
     } else {
