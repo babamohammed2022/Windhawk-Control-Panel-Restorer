@@ -4,6 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows x64](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D6.svg)](#requirements)
+[![Tested on: Windows Server 2025](https://img.shields.io/badge/Tested%20on-Windows%20Server%202025-2ea44f.svg)](#screenshots)
 [![Language: C++17](https://img.shields.io/badge/Language-C%2B%2B17-00599C.svg)](#building-from-source)
 
 This repository contains **Windhawk Control Panel Restorer**, a lightweight desktop tool for Windows 10 and Windows 11 that helps you restore classic Windows 7 and Windows 8 Control Panel pages through [Windhawk 2.0](https://windhawk.net/). The application provides a native bilingual interface (English and Italian) styled after the classic Windows 7 Control Panel, and it renders all embedded icons with GDI+ for crisp scaling. Every installation, update, backup, and removal runs through the official `windhawk-cli.exe` tool without modifying Windows system files.
@@ -23,23 +24,39 @@ This repository contains **Windhawk Control Panel Restorer**, a lightweight desk
 
 ## Screenshots
 
-### 1. Main Application Interface
+All screenshots below were captured during live testing on **Windows Server 2025 (build 26100)** with Windhawk `2.0.0-beta.1`. Click any image to view it at full resolution.
 
-The main window detects an active Windhawk 2.0 installation, displays status badges and descriptions for each feature, and renders all icons with GDI+ on real Windows.
+### Main Application Interface
+
+The main window detects an active Windhawk 2.0 installation, displays status badges and descriptions for each feature, and renders all embedded Windows 7 Aero icons with GDI+.
 
 ![Main application interface in English](docs/screenshots/main-en.png)
 
-### 2. Performance Information and Tools
+### Restored Control Panel Pages
 
-The classic Performance Information and Tools applet runs inside Control Panel on modern Windows after enabling `performance-info-tools-restorer`.
+| **All Control Panel Items** (`win7-legacy-applet-restorer`) | **Personalization** (`win7-legacy-applet-restorer`) |
+| :---: | :---: |
+| ![All Control Panel Items](docs/screenshots/win7-control-panel-items.png) | ![Classic Personalization page](docs/screenshots/win7-personalization.png) |
 
-![Restored Performance Information and Tools applet](docs/screenshots/windows-real-applet.png)
+| **Display** (`win7-display-control-panel-restorer`) | **Performance Information and Tools** (`performance-info-tools-restorer`) |
+| :---: | :---: |
+| ![Classic Display page](docs/screenshots/win7-display.png) | ![Restored Performance Information and Tools applet](docs/screenshots/windows-real-applet.png) |
 
-### 3. User Accounts (`usercpl`)
+| **Windows Update** (`windows-update-control-panel-restorer`) | **User Accounts (`usercpl`)** (`win7-user-account-page-restorer`) |
+| :---: | :---: |
+| ![Classic Windows Update page](docs/screenshots/win7-windows-update.png) | ![Restored Windows 7 User Accounts page](docs/screenshots/win7-usercpl.png) |
 
-The `win7-user-account-page-restorer` mod restores the classic User Accounts page (`Change your password`, `Remove your password`, `Change your picture`, and the Aero user tile frame) directly inside Control Panel.
+| **Default Programs** (`win7-default-programs-applet-restorer`) | **Set Default Programs** (`win7-default-programs-applet-restorer`) |
+| :---: | :---: |
+| ![Classic Default Programs page](docs/screenshots/win7-default-programs.png) | ![Classic Set Default Programs page](docs/screenshots/win7-set-default-programs.png) |
 
-![Restored Windows 7 User Accounts page](docs/screenshots/win7-usercpl.png)
+| **Language** (`language-applet-restorer`) | **Location Settings** (`win81-location-settings-restorer`) |
+| :---: | :---: |
+| ![Classic Language page](docs/screenshots/win7-language.png) | ![Classic Location Settings page](docs/screenshots/win7-location.png) |
+
+**Biometric Devices** (`win7-biometric-devices-restorer`):
+
+![Classic Biometric Devices page](docs/screenshots/win7-biometric.png)
 
 ---
 
@@ -89,6 +106,7 @@ These optional mods are never selected by automatic presets, so you can enable t
 
 ## Requirements
 
+- **Tested environment:** The application and the restored Control Panel pages shown above were live-tested on **Windows Server 2025 (build 26100)** with Windhawk `2.0.0-beta.1`. On Windows Server 2025, `win7-intl-control-panel-restorer` skips execution because it requires a desktop workstation edition, and `win8-family-safety-applet-restorer` does not open even though its icon appears.
 - **Mod support:** The Windhawk mods target 64-bit Windows 10 and Windows 11 (`x86_64`). Some mods do not run on Windows Server (for example, `win7-intl-control-panel-restorer`), and a few display a notice inside the app when extra setup or symbol downloads are involved.
 - **Application startup:** The executable starts safely on Windows 8.1 x64 as well for browsing, backup inspection, and script export.
 - **Windhawk version:** Live installs and backups require **Windhawk 2.0** (`2.0.0-beta.1` or newer) with `windhawk-cli.exe`.

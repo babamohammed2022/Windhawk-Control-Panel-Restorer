@@ -4,6 +4,7 @@
 
 [![Licenza: MIT](https://img.shields.io/badge/Licenza-MIT-blue.svg)](LICENSE)
 [![Piattaforma: Windows x64](https://img.shields.io/badge/Piattaforma-Windows%2010%2F11%20x64-0078D6.svg)](#requisiti)
+[![Testato su: Windows Server 2025](https://img.shields.io/badge/Testato%20su-Windows%20Server%202025-2ea44f.svg)](#screenshot)
 [![Linguaggio: C++17](https://img.shields.io/badge/Linguaggio-C%2B%2B17-00599C.svg)](#compilazione-dai-sorgenti)
 
 Questo repository contiene **Windhawk Control Panel Restorer**, un'applicazione leggera per Windows 10 e Windows 11 che permette di ripristinare facilmente le classiche pagine del Pannello di controllo di Windows 7 e Windows 8 tramite [Windhawk 2.0](https://windhawk.net/). Il programma offre un'interfaccia nativa bilingue (italiano e inglese) ispirata allo stile del Pannello di controllo di Windows 7 e disegna tutte le icone integrate tramite GDI+ per mantenere una resa sempre nitida. Ogni operazione di installazione, aggiornamento, backup o rimozione passa esclusivamente da `windhawk-cli.exe`, senza modificare i file di sistema di Windows.
@@ -23,23 +24,39 @@ Questo repository contiene **Windhawk Control Panel Restorer**, un'applicazione 
 
 ## Screenshot
 
-### 1. Interfaccia principale
+Tutti gli screenshot seguenti sono stati acquisiti durante test dal vivo su **Windows Server 2025 (build 26100)** con Windhawk `2.0.0-beta.1`. Clicca su qualsiasi immagine per aprirla a piena risoluzione.
 
-La finestra principale rileva automaticamente Windhawk 2.0, mostra stato e descrizione di ogni funzione e disegna tutte le icone in GDI+ su Windows reale.
+### Interfaccia principale
+
+La finestra principale rileva automaticamente Windhawk 2.0, mostra stato e descrizione di ogni funzione e disegna in GDI+ tutte le icone Aero di Windows 7 integrate.
 
 ![Interfaccia principale in italiano](docs/screenshots/main-it.png)
 
-### 2. Prestazioni e strumenti (`Performance Information and Tools`)
+### Pagine del Pannello di controllo ripristinate
 
-La classica pagina Prestazioni e strumenti si apre nel Pannello di controllo sui sistemi Windows moderni dopo aver attivato `performance-info-tools-restorer`.
+| **Tutti gli elementi del Pannello di controllo** (`win7-legacy-applet-restorer`) | **Personalizzazione** (`win7-legacy-applet-restorer`) |
+| :---: | :---: |
+| ![Tutti gli elementi del Pannello di controllo](docs/screenshots/win7-control-panel-items.png) | ![Pagina Personalizzazione classica](docs/screenshots/win7-personalization.png) |
 
-![Applet Prestazioni e strumenti ripristinata](docs/screenshots/windows-real-applet.png)
+| **Schermo** (`win7-display-control-panel-restorer`) | **Prestazioni e strumenti** (`performance-info-tools-restorer`) |
+| :---: | :---: |
+| ![Pagina Schermo classica](docs/screenshots/win7-display.png) | ![Applet Prestazioni e strumenti ripristinata](docs/screenshots/windows-real-applet.png) |
 
-### 3. Account utente (`usercpl`)
+| **Windows Update** (`windows-update-control-panel-restorer`) | **Account utente (`usercpl`)** (`win7-user-account-page-restorer`) |
+| :---: | :---: |
+| ![Pagina Windows Update classica](docs/screenshots/win7-windows-update.png) | ![Pagina Account utente di Windows 7 ripristinata](docs/screenshots/win7-usercpl.png) |
 
-La mod `win7-user-account-page-restorer` riporta la pagina classica Account utente (`Change your password`, `Remove your password`, `Change your picture` e la cornice Aero dell'avatar) direttamente nel Pannello di controllo.
+| **Programmi predefiniti** (`win7-default-programs-applet-restorer`) | **Imposta programmi predefiniti** (`win7-default-programs-applet-restorer`) |
+| :---: | :---: |
+| ![Pagina Programmi predefiniti classica](docs/screenshots/win7-default-programs.png) | ![Pagina Imposta programmi predefiniti classica](docs/screenshots/win7-set-default-programs.png) |
 
-![Pagina Account utente di Windows 7 ripristinata](docs/screenshots/win7-usercpl.png)
+| **Lingua** (`language-applet-restorer`) | **Impostazioni posizione** (`win81-location-settings-restorer`) |
+| :---: | :---: |
+| ![Pagina Lingua classica](docs/screenshots/win7-language.png) | ![Pagina Impostazioni posizione classica](docs/screenshots/win7-location.png) |
+
+**Dispositivi biometrici** (`win7-biometric-devices-restorer`):
+
+![Pagina Dispositivi biometrici classica](docs/screenshots/win7-biometric.png)
 
 ---
 
@@ -89,6 +106,7 @@ Queste mod opzionali non vengono mai incluse nei preset automatici e possono ess
 
 ## Requisiti
 
+- **Ambiente testato:** L'applicazione e le pagine del Pannello di controllo mostrate sopra sono state testate dal vivo su **Windows Server 2025 (build 26100)** con Windhawk `2.0.0-beta.1`. Su Windows Server 2025, `win7-intl-control-panel-restorer` non si attiva perché richiede un'edizione desktop workstation, e `win8-family-safety-applet-restorer` non si apre anche se mostra la propria icona.
 - **Supporto delle mod:** Le mod Windhawk sono pensate per Windows 10 e Windows 11 a 64 bit (`x86_64`). Alcune non si attivano su Windows Server (ad esempio `win7-intl-control-panel-restorer`), e l'app mostra un avviso quando una mod richiede note o download aggiuntivi.
 - **Avvio del programma:** L'eseguibile si avvia in sicurezza anche su Windows 8.1 x64 per consultare il catalogo, gestire backup o esportare script.
 - **Versione di Windhawk:** Le installazioni e i backup richiedono **Windhawk 2.0** (`2.0.0-beta.1` o superiore) con `windhawk-cli.exe`.
