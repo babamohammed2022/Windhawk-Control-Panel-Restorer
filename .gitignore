@@ -1,0 +1,35 @@
+# Build outputs
+out-mingw/
+build/
+build-*/
+cmake-build-*/
+release/
+dist/
+
+# Compiled binaries & intermediate object/resource files
+*.exe
+*.dll
+*.lib
+*.a
+*.o
+*.obj
+*.res
+*.pdb
+*.ilk
+*.exp
+*.log
+
+# Local test artifacts & Wine scratch files (curated screenshots live in docs/screenshots/)
+test-artifacts/
+.playwright-cli/
+
+# Editors / IDEs / OS files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+.DS_Store
+Thumbs.db
+desktop.ini
