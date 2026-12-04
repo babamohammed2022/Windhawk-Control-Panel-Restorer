@@ -20,6 +20,10 @@ echo === Running core unit tests ===
 "%BUILD_DIR%\Release\tests_unit.exe"
 if errorlevel 1 exit /b 1
 
+echo === Running Windows SEH (non-VEH) anti-crash tests ===
+"%BUILD_DIR%\Release\tests_seh.exe"
+if errorlevel 1 exit /b 1
+
 echo.
 echo === Build succeeded! ===
 echo Executable: "%BUILD_DIR%\Release\WindhawkControlPanelRestorer.exe"

@@ -1,4 +1,5 @@
 #include "process_runner.h"
+#include "seh_guard.h"
 #include "../core/text_util.h"
 
 #include <shellapi.h>
@@ -17,37 +18,40 @@ struct PipeReaderCtx {
 };
 
 DWORD WINAPI pipe_reader_proc(LPVOID param) {
-    auto* ctx = static_cast<PipeReaderCtx*>(param);
-    char chunk[4096];
-    std::string pending_line;
-    DWORD read_bytes = 0;
+    seh::run("pipe_reader_proc", [&]() {
+        auto* ctx = static_cast<PipeReaderCtx*>(param);
+        if (!ctx || !ctx->pipe) return;
+        char chunk[4096];
+        std::string pending_line;
+        DWORD read_bytes = 0;
 
-    while (ReadFile(ctx->pipe, chunk, sizeof(chunk), &read_bytes, nullptr) && read_bytes > 0) {
-        if (ctx->buffer.size() < PipeReaderCtx::kMaxCaptureBytes) {
-            size_t avail = PipeReaderCtx::kMaxCaptureBytes - ctx->buffer.size();
-            ctx->buffer.append(chunk, read_bytes < avail ? read_bytes : avail);
-        }
-        if (ctx->cb) {
-            for (DWORD i = 0; i < read_bytes; ++i) {
-                char c = chunk[i];
-                if (c == '\n') {
-                    if (!pending_line.empty() && pending_line.back() == '\r') {
-                        pending_line.pop_back();
+        while (ReadFile(ctx->pipe, chunk, sizeof(chunk), &read_bytes, nullptr) && read_bytes > 0) {
+            if (ctx->buffer.size() < PipeReaderCtx::kMaxCaptureBytes) {
+                size_t avail = PipeReaderCtx::kMaxCaptureBytes - ctx->buffer.size();
+                ctx->buffer.append(chunk, read_bytes < avail ? read_bytes : avail);
+            }
+            if (ctx->cb) {
+                for (DWORD i = 0; i < read_bytes; ++i) {
+                    char c = chunk[i];
+                    if (c == '\n') {
+                        if (!pending_line.empty() && pending_line.back() == '\r') {
+                            pending_line.pop_back();
+                        }
+                        if (!pending_line.empty()) {
+                            ctx->cb(pending_line, ctx->is_stderr);
+                        }
+                        pending_line.clear();
+                    } else {
+                        pending_line.push_back(c);
                     }
-                    if (!pending_line.empty()) {
-                        ctx->cb(pending_line, ctx->is_stderr);
-                    }
-                    pending_line.clear();
-                } else {
-                    pending_line.push_back(c);
                 }
             }
         }
-    }
-    if (ctx->cb && !pending_line.empty()) {
-        if (pending_line.back() == '\r') pending_line.pop_back();
-        if (!pending_line.empty()) ctx->cb(pending_line, ctx->is_stderr);
-    }
+        if (ctx->cb && !pending_line.empty()) {
+            if (pending_line.back() == '\r') pending_line.pop_back();
+            if (!pending_line.empty()) ctx->cb(pending_line, ctx->is_stderr);
+        }
+    });
     return 0;
 }
 
@@ -92,11 +96,34 @@ ProcessResult run_process_capture(
     for (const auto& s : argv) wargv.push_back(text::utf8_to_wide(s));
 
     std::wstring exe_w = wargv[0];
+    if (exe_w.empty()) {
+        res.win32_error = ERROR_INVALID_PARAMETER;
+        CloseHandle(out_rd); CloseHandle(out_wr);
+        CloseHandle(err_rd); CloseHandle(err_wr);
+        return res;
+    }
+    // Fail cleanly when an explicit executable path is missing (e.g. deleted/moved while open).
+    if (exe_w.find(L'\\') != std::wstring::npos || exe_w.find(L'/') != std::wstring::npos ||
+        (exe_w.size() >= 2 && exe_w[1] == L':')) {
+        DWORD ea = GetFileAttributesW(exe_w.c_str());
+        if (ea == INVALID_FILE_ATTRIBUTES || (ea & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            res.win32_error = ERROR_FILE_NOT_FOUND;
+            CloseHandle(out_rd); CloseHandle(out_wr);
+            CloseHandle(err_rd); CloseHandle(err_wr);
+            return res;
+        }
+    }
     std::wstring cmd_w = text::build_win32_cmdline_w(wargv);
     std::vector<wchar_t> cmd_buf(cmd_w.begin(), cmd_w.end());
     cmd_buf.push_back(L'\0');
 
     std::wstring cwd_w = text::utf8_to_wide(working_dir);
+    if (!cwd_w.empty()) {
+        DWORD ca = GetFileAttributesW(cwd_w.c_str());
+        if (ca == INVALID_FILE_ATTRIBUTES || (ca & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+            cwd_w.clear(); // fall back to current directory if working_dir disappeared
+        }
+    }
     LPCWSTR cwd_ptr = cwd_w.empty() ? nullptr : cwd_w.c_str();
 
     STARTUPINFOW si{};
@@ -204,29 +231,47 @@ ElevateResult launch_shell_executable(
     int show_cmd) {
 
     ElevateResult r;
-    SHELLEXECUTEINFOW sei{};
-    sei.cbSize = sizeof(sei);
-    sei.fMask = SEE_MASK_NOASYNC | (wait_for_exit ? SEE_MASK_NOCLOSEPROCESS : 0);
-    sei.hwnd = owner;
-    sei.lpVerb = elevate_runas ? L"runas" : L"open";
-    sei.lpFile = exe_path.c_str();
-    sei.lpParameters = parameters.empty() ? nullptr : parameters.c_str();
-    sei.lpDirectory = working_dir.empty() ? nullptr : working_dir.c_str();
-    sei.nShow = show_cmd;
-
-    if (!ShellExecuteExW(&sei)) {
-        DWORD err = GetLastError();
-        r.win32_error = err;
-        r.user_cancelled_uac = (err == ERROR_CANCELLED);
+    if (exe_path.empty()) {
+        r.win32_error = ERROR_INVALID_PARAMETER;
         return r;
     }
+    if (exe_path.find(L'\\') != std::wstring::npos || exe_path.find(L'/') != std::wstring::npos ||
+        (exe_path.size() >= 2 && exe_path[1] == L':')) {
+        DWORD ea = GetFileAttributesW(exe_path.c_str());
+        if (ea == INVALID_FILE_ATTRIBUTES || (ea & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            r.win32_error = ERROR_FILE_NOT_FOUND;
+            return r;
+        }
+    }
 
-    r.launched = true;
-    if (wait_for_exit && sei.hProcess) {
-        WaitForSingleObject(sei.hProcess, INFINITE);
-        GetExitCodeProcess(sei.hProcess, &r.child_exit_code);
-        CloseHandle(sei.hProcess);
-        r.waited = true;
+    bool seh_ok = seh::run("launch_shell_executable", [&]() {
+        SHELLEXECUTEINFOW sei{};
+        sei.cbSize = sizeof(sei);
+        sei.fMask = SEE_MASK_NOASYNC | (wait_for_exit ? SEE_MASK_NOCLOSEPROCESS : 0);
+        sei.hwnd = owner;
+        sei.lpVerb = elevate_runas ? L"runas" : L"open";
+        sei.lpFile = exe_path.c_str();
+        sei.lpParameters = parameters.empty() ? nullptr : parameters.c_str();
+        sei.lpDirectory = working_dir.empty() ? nullptr : working_dir.c_str();
+        sei.nShow = show_cmd;
+
+        if (!ShellExecuteExW(&sei)) {
+            DWORD err = GetLastError();
+            r.win32_error = err;
+            r.user_cancelled_uac = (err == ERROR_CANCELLED);
+            return;
+        }
+
+        r.launched = true;
+        if (wait_for_exit && sei.hProcess) {
+            WaitForSingleObject(sei.hProcess, INFINITE);
+            GetExitCodeProcess(sei.hProcess, &r.child_exit_code);
+            CloseHandle(sei.hProcess);
+            r.waited = true;
+        }
+    });
+    if (!seh_ok && !r.launched && r.win32_error == 0) {
+        r.win32_error = ERROR_UNHANDLED_EXCEPTION;
     }
     return r;
 }
@@ -235,32 +280,36 @@ bool open_url_safe(HWND owner, const std::string& url) {
     if (!text::starts_with(url, "https://") && !text::starts_with(url, "http://")) {
         return false;
     }
-    std::wstring wurl = text::utf8_to_wide(url);
-    HINSTANCE hi = ShellExecuteW(owner, L"open", wurl.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-    return reinterpret_cast<INT_PTR>(hi) > 32;
+    return seh::run_or<bool>("open_url_safe", false, [&]() {
+        std::wstring wurl = text::utf8_to_wide(url);
+        HINSTANCE hi = ShellExecuteW(owner, L"open", wurl.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        return reinterpret_cast<INT_PTR>(hi) > 32;
+    });
 }
 
 bool launch_control_panel_route(HWND owner, const std::string& route_cmd) {
     if (route_cmd.empty()) return false;
-    if (text::starts_with(route_cmd, "shell:::{")) {
-        std::wstring arg = text::utf8_to_wide(route_cmd);
-        HINSTANCE hi = ShellExecuteW(owner, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
-        return reinterpret_cast<INT_PTR>(hi) > 32;
-    }
-    if (text::starts_with_icase(route_cmd, "control.exe")) {
-        std::string rest = text::trim(route_cmd.substr(11));
-        std::wstring wparams = text::utf8_to_wide(rest);
-        HINSTANCE hi = ShellExecuteW(owner, L"open", L"control.exe",
-                                     wparams.empty() ? nullptr : wparams.c_str(),
-                                     nullptr, SW_SHOWNORMAL);
-        return reinterpret_cast<INT_PTR>(hi) > 32;
-    }
-    if (text::iequals_ascii(route_cmd, "UserAccountControlSettings.exe")) {
-        HINSTANCE hi = ShellExecuteW(owner, L"open", L"UserAccountControlSettings.exe",
-                                     nullptr, nullptr, SW_SHOWNORMAL);
-        return reinterpret_cast<INT_PTR>(hi) > 32;
-    }
-    return false;
+    return seh::run_or<bool>("launch_control_panel_route", false, [&]() {
+        if (text::starts_with(route_cmd, "shell:::{")) {
+            std::wstring arg = text::utf8_to_wide(route_cmd);
+            HINSTANCE hi = ShellExecuteW(owner, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
+            return reinterpret_cast<INT_PTR>(hi) > 32;
+        }
+        if (text::starts_with_icase(route_cmd, "control.exe")) {
+            std::string rest = text::trim(route_cmd.substr(11));
+            std::wstring wparams = text::utf8_to_wide(rest);
+            HINSTANCE hi = ShellExecuteW(owner, L"open", L"control.exe",
+                                         wparams.empty() ? nullptr : wparams.c_str(),
+                                         nullptr, SW_SHOWNORMAL);
+            return reinterpret_cast<INT_PTR>(hi) > 32;
+        }
+        if (text::iequals_ascii(route_cmd, "UserAccountControlSettings.exe")) {
+            HINSTANCE hi = ShellExecuteW(owner, L"open", L"UserAccountControlSettings.exe",
+                                         nullptr, nullptr, SW_SHOWNORMAL);
+            return reinterpret_cast<INT_PTR>(hi) > 32;
+        }
+        return false;
+    });
 }
 
 } // namespace cpl::win

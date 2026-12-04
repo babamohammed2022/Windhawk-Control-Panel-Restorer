@@ -4,6 +4,7 @@
 #include "../win/downloader.h"
 #include "../win/os_info.h"
 #include "../win/process_runner.h"
+#include "../win/seh_guard.h"
 #include "../win/win_icons.h"
 #include "../win/windhawk_detect.h"
 
@@ -386,6 +387,7 @@ MainWindow::MainWindow(const AppStartupOptions& opts)
 }
 
 MainWindow::~MainWindow() {
+    win::seh::set_fault_notify_callback(nullptr, nullptr);
     wait_and_cleanup_worker();
     destroy_mod_icons();
     if (cancel_event_) { CloseHandle(cancel_event_); cancel_event_ = nullptr; }
@@ -413,6 +415,12 @@ bool MainWindow::create(HINSTANCE hinst, int show_cmd) {
     // or our 3x supersampled GDI+ Windows 7 Control Panel vector icon under Wine / fallback.
     hicon_app_big_   = win::load_real_control_panel_icon(hinst_, IDI_APP_ICON, 32, host_.is_wine);
     hicon_app_small_ = win::load_real_control_panel_icon(hinst_, IDI_APP_ICON, 16, host_.is_wine);
+    if (!hicon_app_big_) {
+        hicon_app_big_ = static_cast<HICON>(LoadImageW(hinst_, MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR));
+    }
+    if (!hicon_app_small_) {
+        hicon_app_small_ = static_cast<HICON>(LoadImageW(hinst_, MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR));
+    }
     icon_app_hdr_    = win::create_real_control_panel_icon(hinst_, IDI_APP_ICON, th_.sx(44), host_.is_wine);
 
     WNDCLASSEXW wc{};
@@ -450,6 +458,14 @@ bool MainWindow::create(HINSTANCE hinst, int show_cmd) {
     SendMessageW(hwnd_, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(hicon_app_big_));
     SendMessageW(hwnd_, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(hicon_app_small_));
 
+    win::seh::set_crash_ui_language(lang_ == i18n::Lang::IT);
+    win::seh::set_fault_notify_callback([](const win::seh::FaultInfo& fi, void* user) {
+        auto* mw = static_cast<MainWindow*>(user);
+        if (!mw || !mw->hwnd() || !IsWindow(mw->hwnd())) return;
+        bool it = (mw->lang_ == i18n::Lang::IT);
+        post_log(mw->hwnd(), win::seh::format_fault_summary(fi, it));
+    }, this);
+
     ShowWindow(hwnd_, show_cmd);
     UpdateWindow(hwnd_);
 
@@ -461,103 +477,127 @@ LRESULT CALLBACK MainWindow::wnd_proc_static(HWND hwnd, UINT msg, WPARAM wp, LPA
     MainWindow* self = nullptr;
     if (msg == WM_NCCREATE) {
         auto* cs = reinterpret_cast<CREATESTRUCTW*>(lp);
-        self = static_cast<MainWindow*>(cs->lpCreateParams);
+        self = cs ? static_cast<MainWindow*>(cs->lpCreateParams) : nullptr;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
         if (self) self->hwnd_ = hwnd;
         return TRUE;
     }
     self = reinterpret_cast<MainWindow*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-    return self ? self->wnd_proc(msg, wp, lp) : DefWindowProcW(hwnd, msg, wp, lp);
+    if (!self) return DefWindowProcW(hwnd, msg, wp, lp);
+
+    LRESULT ret = 0;
+    bool ok = win::seh::run("MainWindow::wnd_proc", [&]() {
+        ret = self->wnd_proc(msg, wp, lp);
+    });
+    if (!ok) {
+        // Prevent infinite WM_PAINT / WM_ERASEBKGND repaint fault storms.
+        if (msg == WM_PAINT) ValidateRect(hwnd, nullptr);
+        if (msg == WM_DESTROY || msg == WM_NCDESTROY) return 0;
+        return DefWindowProcW(hwnd, msg, wp, lp);
+    }
+    return ret;
 }
 
 LRESULT CALLBACK MainWindow::hover_btn_subclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
                                                 UINT_PTR, DWORD_PTR ref) {
-    auto* self = reinterpret_cast<MainWindow*>(ref);
-    if (self) {
-        if (msg == WM_MOUSEMOVE) {
-            if (self->hovered_btn_ != hwnd) {
-                HWND prev = self->hovered_btn_;
-                self->hovered_btn_ = hwnd;
-                if (prev && IsWindow(prev)) InvalidateRect(prev, nullptr, FALSE);
-                InvalidateRect(hwnd, nullptr, FALSE);
-                TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
-                TrackMouseEvent(&tme);
-            }
-        } else if (msg == WM_MOUSELEAVE) {
-            if (self->hovered_btn_ == hwnd) {
-                self->hovered_btn_ = nullptr;
-                InvalidateRect(hwnd, nullptr, FALSE);
+    LRESULT ret = 0;
+    bool ok = win::seh::run("hover_btn_subclass", [&]() {
+        auto* self = reinterpret_cast<MainWindow*>(ref);
+        if (self) {
+            if (msg == WM_MOUSEMOVE) {
+                if (self->hovered_btn_ != hwnd) {
+                    HWND prev = self->hovered_btn_;
+                    self->hovered_btn_ = hwnd;
+                    if (prev && IsWindow(prev)) InvalidateRect(prev, nullptr, FALSE);
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                    TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
+                    TrackMouseEvent(&tme);
+                }
+            } else if (msg == WM_MOUSELEAVE) {
+                if (self->hovered_btn_ == hwnd) {
+                    self->hovered_btn_ = nullptr;
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                }
             }
         }
-    }
-    return DefSubclassProc(hwnd, msg, wp, lp);
+        ret = DefSubclassProc(hwnd, msg, wp, lp);
+    });
+    return ok ? ret : DefSubclassProc(hwnd, msg, wp, lp);
 }
 
 LRESULT CALLBACK MainWindow::mod_list_subclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
                                                UINT_PTR, DWORD_PTR ref) {
-    auto* self = reinterpret_cast<MainWindow*>(ref);
-    if (!self) return DefSubclassProc(hwnd, msg, wp, lp);
+    LRESULT ret = 0;
+    bool ok = win::seh::run("mod_list_subclass", [&]() {
+        auto* self = reinterpret_cast<MainWindow*>(ref);
+        if (!self) { ret = DefSubclassProc(hwnd, msg, wp, lp); return; }
 
-    if (msg == WM_LBUTTONDOWN && !self->busy_) {
-        int x = GET_X_LPARAM(lp);
-        int y = GET_Y_LPARAM(lp);
-        DWORD hit = static_cast<DWORD>(SendMessageW(hwnd, LB_ITEMFROMPOINT, 0, MAKELPARAM(x, y)));
-        int idx = LOWORD(hit);
-        bool outside = HIWORD(hit) != 0;
-        if (!outside && idx >= 0 && idx < static_cast<int>(self->visible_mod_ids_.size())) {
-            SetFocus(hwnd);
-            SendMessageW(hwnd, LB_SETCURSEL, idx, 0);
-            self->focused_mod_id_ = self->visible_mod_ids_[static_cast<size_t>(idx)];
-            // Clicking on the generous left checkbox zone toggles selection immediately!
-            if (x <= self->th_.sx(42)) {
-                self->toggle_mod_checked(self->focused_mod_id_);
-                return 0;
+        if (msg == WM_LBUTTONDOWN && !self->busy_) {
+            int x = GET_X_LPARAM(lp);
+            int y = GET_Y_LPARAM(lp);
+            DWORD hit = static_cast<DWORD>(SendMessageW(hwnd, LB_ITEMFROMPOINT, 0, MAKELPARAM(x, y)));
+            int idx = LOWORD(hit);
+            bool outside = HIWORD(hit) != 0;
+            if (!outside && idx >= 0 && idx < static_cast<int>(self->visible_mod_ids_.size())) {
+                SetFocus(hwnd);
+                SendMessageW(hwnd, LB_SETCURSEL, idx, 0);
+                self->focused_mod_id_ = self->visible_mod_ids_[static_cast<size_t>(idx)];
+                // Clicking on the generous left checkbox zone toggles selection immediately!
+                if (x <= self->th_.sx(42)) {
+                    self->toggle_mod_checked(self->focused_mod_id_);
+                    ret = 0;
+                    return;
+                }
+                self->update_detail_pane();
+                InvalidateRect(hwnd, nullptr, FALSE);
+                ret = 0;
+                return;
             }
-            self->update_detail_pane();
-            InvalidateRect(hwnd, nullptr, FALSE);
-            return 0;
+        } else if (msg == WM_LBUTTONDBLCLK && !self->busy_) {
+            int x = GET_X_LPARAM(lp);
+            int y = GET_Y_LPARAM(lp);
+            DWORD hit = static_cast<DWORD>(SendMessageW(hwnd, LB_ITEMFROMPOINT, 0, MAKELPARAM(x, y)));
+            int idx = LOWORD(hit);
+            if (HIWORD(hit) == 0 && idx >= 0 && idx < static_cast<int>(self->visible_mod_ids_.size())) {
+                self->toggle_mod_checked(self->visible_mod_ids_[static_cast<size_t>(idx)]);
+                ret = 0;
+                return;
+            }
+        } else if (msg == WM_KEYDOWN && wp == VK_SPACE && !self->busy_) {
+            int idx = static_cast<int>(SendMessageW(hwnd, LB_GETCURSEL, 0, 0));
+            if (idx >= 0 && idx < static_cast<int>(self->visible_mod_ids_.size())) {
+                self->toggle_mod_checked(self->visible_mod_ids_[static_cast<size_t>(idx)]);
+                ret = 0;
+                return;
+            }
+        } else if (msg == WM_MOUSEMOVE) {
+            int x = GET_X_LPARAM(lp);
+            int y = GET_Y_LPARAM(lp);
+            DWORD hit = static_cast<DWORD>(SendMessageW(hwnd, LB_ITEMFROMPOINT, 0, MAKELPARAM(x, y)));
+            int idx = (HIWORD(hit) == 0) ? static_cast<int>(LOWORD(hit)) : -1;
+            if (idx != self->hovered_row_) {
+                int old_r = self->hovered_row_;
+                self->hovered_row_ = idx;
+                RECT rr{};
+                if (old_r >= 0 && SendMessageW(hwnd, LB_GETITEMRECT, old_r, reinterpret_cast<LPARAM>(&rr)) != LB_ERR)
+                    InvalidateRect(hwnd, &rr, FALSE);
+                if (idx >= 0 && SendMessageW(hwnd, LB_GETITEMRECT, idx, reinterpret_cast<LPARAM>(&rr)) != LB_ERR)
+                    InvalidateRect(hwnd, &rr, FALSE);
+                TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
+                TrackMouseEvent(&tme);
+            }
+        } else if (msg == WM_MOUSELEAVE) {
+            if (self->hovered_row_ >= 0) {
+                int old_r = self->hovered_row_;
+                self->hovered_row_ = -1;
+                RECT rr{};
+                if (SendMessageW(hwnd, LB_GETITEMRECT, old_r, reinterpret_cast<LPARAM>(&rr)) != LB_ERR)
+                    InvalidateRect(hwnd, &rr, FALSE);
+            }
         }
-    } else if (msg == WM_LBUTTONDBLCLK && !self->busy_) {
-        int x = GET_X_LPARAM(lp);
-        int y = GET_Y_LPARAM(lp);
-        DWORD hit = static_cast<DWORD>(SendMessageW(hwnd, LB_ITEMFROMPOINT, 0, MAKELPARAM(x, y)));
-        int idx = LOWORD(hit);
-        if (HIWORD(hit) == 0 && idx >= 0 && idx < static_cast<int>(self->visible_mod_ids_.size())) {
-            self->toggle_mod_checked(self->visible_mod_ids_[static_cast<size_t>(idx)]);
-            return 0;
-        }
-    } else if (msg == WM_KEYDOWN && wp == VK_SPACE && !self->busy_) {
-        int idx = static_cast<int>(SendMessageW(hwnd, LB_GETCURSEL, 0, 0));
-        if (idx >= 0 && idx < static_cast<int>(self->visible_mod_ids_.size())) {
-            self->toggle_mod_checked(self->visible_mod_ids_[static_cast<size_t>(idx)]);
-            return 0;
-        }
-    } else if (msg == WM_MOUSEMOVE) {
-        int x = GET_X_LPARAM(lp);
-        int y = GET_Y_LPARAM(lp);
-        DWORD hit = static_cast<DWORD>(SendMessageW(hwnd, LB_ITEMFROMPOINT, 0, MAKELPARAM(x, y)));
-        int idx = (HIWORD(hit) == 0) ? static_cast<int>(LOWORD(hit)) : -1;
-        if (idx != self->hovered_row_) {
-            int old_r = self->hovered_row_;
-            self->hovered_row_ = idx;
-            RECT rr{};
-            if (old_r >= 0 && SendMessageW(hwnd, LB_GETITEMRECT, old_r, reinterpret_cast<LPARAM>(&rr)) != LB_ERR)
-                InvalidateRect(hwnd, &rr, FALSE);
-            if (idx >= 0 && SendMessageW(hwnd, LB_GETITEMRECT, idx, reinterpret_cast<LPARAM>(&rr)) != LB_ERR)
-                InvalidateRect(hwnd, &rr, FALSE);
-            TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
-            TrackMouseEvent(&tme);
-        }
-    } else if (msg == WM_MOUSELEAVE) {
-        if (self->hovered_row_ >= 0) {
-            int old_r = self->hovered_row_;
-            self->hovered_row_ = -1;
-            RECT rr{};
-            if (SendMessageW(hwnd, LB_GETITEMRECT, old_r, reinterpret_cast<LPARAM>(&rr)) != LB_ERR)
-                InvalidateRect(hwnd, &rr, FALSE);
-        }
-    }
-    return DefSubclassProc(hwnd, msg, wp, lp);
+        ret = DefSubclassProc(hwnd, msg, wp, lp);
+    });
+    return ok ? ret : DefSubclassProc(hwnd, msg, wp, lp);
 }
 
 void MainWindow::create_controls() {
@@ -2161,13 +2201,25 @@ void MainWindow::copy_log_to_clipboard() {
     EmptyClipboard();
     size_t bytes = (w.size() + 1) * sizeof(wchar_t);
     HGLOBAL hg = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    bool copied = false;
     if (hg) {
-        memcpy(GlobalLock(hg), w.c_str(), bytes);
-        GlobalUnlock(hg);
-        SetClipboardData(CF_UNICODETEXT, hg);
+        void* dst = GlobalLock(hg);
+        if (dst) {
+            memcpy(dst, w.c_str(), bytes);
+            GlobalUnlock(hg);
+            if (SetClipboardData(CF_UNICODETEXT, hg)) {
+                copied = true;
+            } else {
+                GlobalFree(hg);
+            }
+        } else {
+            GlobalFree(hg);
+        }
     }
     CloseClipboard();
-    update_status_bar(i18n::tr(lang_, "Log copiato negli appunti.", "Log copied to clipboard."));
+    update_status_bar(copied
+        ? i18n::tr(lang_, "Log copiato negli appunti.", "Log copied to clipboard.")
+        : i18n::tr(lang_, "Impossibile copiare il log negli appunti.", "Unable to copy log to clipboard."));
 }
 
 void MainWindow::save_log_to_file() {
@@ -2176,8 +2228,16 @@ void MainWindow::save_log_to_file() {
         text::utf8_to_wide(tr(lang_, "Salva log tecnico", "Save technical log")).c_str(),
         L"Text files (*.txt;*.log)\0*.txt;*.log\0All files (*.*)\0*.*\0\0",
         L"txt", text::utf8_to_wide("windhawk-cpl-log-" + win::make_timestamp_compact() + ".txt"));
-    if (!path.empty() && write_utf8_file(path, log_buffer_, true)) {
+    if (path.empty()) return;
+    if (write_utf8_file(path, log_buffer_, true)) {
         update_status_bar(tr(lang_, "Log salvato.", "Log saved."));
+    } else {
+        std::string msg = std::string(tr(lang_,
+            "Impossibile salvare il file di log (cartella mancante, protetta o disco pieno):\n",
+            "Unable to save the log file (missing folder, read-only target, or disk full):\n")) + path;
+        append_log("[ERROR] " + msg);
+        MessageBoxW(hwnd_, text::utf8_to_wide(msg).c_str(),
+                    L"Windhawk Control Panel Restorer", MB_OK | MB_ICONWARNING);
     }
 }
 
@@ -2283,6 +2343,7 @@ void MainWindow::on_command(int id, int code) {
 void MainWindow::on_toggle_language(i18n::Lang new_lang) {
     if (lang_ == new_lang) return;
     lang_ = new_lang;
+    win::seh::set_crash_ui_language(lang_ == i18n::Lang::IT);
     last_status_msg_.clear();
     rebuild_analysis();
     update_localized_labels();
@@ -2386,10 +2447,18 @@ void MainWindow::on_open_focused_url() {
 }
 
 void MainWindow::on_launch_focused_applet() {
+    using i18n::tr;
     if (const auto* m = catalog::find_mod(focused_mod_id())) {
         if (!m->direct_launch_cmd.empty()) {
             append_log("Launch: " + m->direct_launch_cmd);
-            win::launch_control_panel_route(hwnd_, m->direct_launch_cmd);
+            if (!win::launch_control_panel_route(hwnd_, m->direct_launch_cmd)) {
+                append_log(tr(lang_,
+                    "[AVVISO] Impossibile aprire l'applet richiesta (file o route non disponibile su questo sistema).",
+                    "[WARN] Unable to open the requested applet (file or route unavailable on this system)."));
+                update_status_bar(tr(lang_,
+                    "Applet non disponibile su questo sistema.",
+                    "Applet unavailable on this system."));
+            }
         }
     }
 }
@@ -2472,6 +2541,18 @@ void MainWindow::on_apply_mods(const std::vector<std::string>& ids) {
 
     if (choice.options.create_backup_first) ensure_dir_exists_utf8(default_backup_dir_);
 
+    if (install_.can_run_cli()) {
+        DWORD cli_attr = GetFileAttributesW(text::utf8_to_wide(install_.cli_path).c_str());
+        if (cli_attr == INVALID_FILE_ATTRIBUTES || (cli_attr & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            MessageBoxW(hwnd_, text::utf8_to_wide(tr(lang_,
+                "Il file windhawk-cli.exe non è più presente nella cartella rilevata. Verrà eseguito un nuovo controllo.",
+                "windhawk-cli.exe is no longer present in the detected folder. A refresh will now run.")).c_str(),
+                L"Windhawk Control Panel Restorer", MB_OK | MB_ICONWARNING);
+            start_refresh_worker();
+            return;
+        }
+    }
+
     auto plan = planner::build_install_plan(
         install_.cli_path, install_.root_dir, ids, installed_mods_, choice.options, lang_);
     if (plan.executable_step_count() == 0) {
@@ -2532,6 +2613,13 @@ void MainWindow::on_export_script(bool as_powershell, const planner::InstallOpti
     if (write_utf8_file(dest, body, as_powershell)) {
         append_log(tr(lang_, "Script salvato: ", "Script saved: ") + dest);
         update_status_bar(tr(lang_, "Script salvato con successo!", "Script saved successfully!"));
+    } else {
+        std::string msg = std::string(tr(lang_,
+            "Impossibile salvare lo script (cartella mancante, sola lettura o disco pieno):\n",
+            "Unable to save the script (missing folder, read-only target, or disk full):\n")) + dest;
+        append_log("[ERROR] " + msg);
+        MessageBoxW(hwnd_, text::utf8_to_wide(msg).c_str(),
+                    L"Windhawk Control Panel Restorer", MB_OK | MB_ICONWARNING);
     }
 }
 
@@ -2625,6 +2713,15 @@ void MainWindow::on_browse_windhawk_dir() {
 void MainWindow::on_backup_export() {
     using i18n::tr;
     if (!install_.can_run_cli()) return;
+    DWORD cli_attr = GetFileAttributesW(text::utf8_to_wide(install_.cli_path).c_str());
+    if (cli_attr == INVALID_FILE_ATTRIBUTES || (cli_attr & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+        MessageBoxW(hwnd_, text::utf8_to_wide(tr(lang_,
+            "Il file windhawk-cli.exe non è più presente nella cartella rilevata. Verrà eseguito un nuovo controllo.",
+            "windhawk-cli.exe is no longer present in the detected folder. A refresh will now run.")).c_str(),
+            L"Windhawk Control Panel Restorer", MB_OK | MB_ICONWARNING);
+        start_refresh_worker();
+        return;
+    }
     ensure_dir_exists_utf8(default_backup_dir_);
     std::string dest = browse_save_file(hwnd_,
         text::utf8_to_wide(tr(lang_, "Salva backup Windhawk", "Save Windhawk backup")).c_str(),
@@ -2636,10 +2733,28 @@ void MainWindow::on_backup_export() {
 void MainWindow::on_backup_restore() {
     using i18n::tr;
     if (!install_.can_run_cli()) return;
+    DWORD cli_attr = GetFileAttributesW(text::utf8_to_wide(install_.cli_path).c_str());
+    if (cli_attr == INVALID_FILE_ATTRIBUTES || (cli_attr & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+        MessageBoxW(hwnd_, text::utf8_to_wide(tr(lang_,
+            "Il file windhawk-cli.exe non è più presente nella cartella rilevata. Verrà eseguito un nuovo controllo.",
+            "windhawk-cli.exe is no longer present in the detected folder. A refresh will now run.")).c_str(),
+            L"Windhawk Control Panel Restorer", MB_OK | MB_ICONWARNING);
+        start_refresh_worker();
+        return;
+    }
     std::string src = browse_open_file(hwnd_,
         text::utf8_to_wide(tr(lang_, "Scegli un backup salvato", "Choose a saved backup")).c_str(),
         L"Windhawk Backup (*.json;*.zip)\0*.json;*.zip\0All (*.*)\0*.*\0\0");
     if (src.empty()) return;
+
+    DWORD src_attr = GetFileAttributesW(text::utf8_to_wide(src).c_str());
+    if (src_attr == INVALID_FILE_ATTRIBUTES || (src_attr & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+        MessageBoxW(hwnd_, text::utf8_to_wide(std::string(tr(lang_,
+            "Il file di backup selezionato non esiste più o non è accessibile:\n",
+            "The selected backup file no longer exists or cannot be accessed:\n")) + src).c_str(),
+            L"Windhawk Control Panel Restorer", MB_OK | MB_ICONWARNING);
+        return;
+    }
 
     auto args = cli::build_args_data_inspect(install_.cli_path, src);
     auto pr = win::run_process_capture(args, install_.root_dir, 10000, nullptr, nullptr);
@@ -2734,34 +2849,45 @@ void MainWindow::start_refresh_worker() {
     worker_thread_ = CreateThread(nullptr, 0, [](LPVOID p) -> DWORD {
         auto* c = static_cast<Ctx*>(p);
         auto* out = new RefreshPayload();
-        out->install = win::detect_windhawk_installation(c->ov, c->def);
-        if (out->install.can_run_cli()) {
-            post_log(c->hwnd, "Windhawk CLI: " + out->install.cli_path + " (" + out->install.discovery_source + ")");
-            auto args = cli::build_args_mod_list(out->install.cli_path, out->install.root_dir);
-            post_log(c->hwnd, "$ " + text::build_win32_cmdline(args));
-            auto pr = win::run_process_capture(args, out->install.root_dir, 15000, c->cancel,
-                [&](const std::string& l, bool err) { if (err) post_log(c->hwnd, "  [stderr] " + l); });
-            if (pr.launched) {
-                auto env = cli::parse_cli_envelope(pr.stdout_utf8);
-                if (pr.exit_code == 0 && env.parsed && env.success) {
-                    cli::parse_mod_list_data(env.data, out->mods);
-                    out->cli_ok = true;
-                    post_log(c->hwnd, "  -> OK (" + std::to_string(out->mods.size()) + " mod)");
+        win::seh::FaultInfo fi;
+        bool ok = win::seh::run("worker_refresh", [&]() {
+            out->install = win::detect_windhawk_installation(c->ov, c->def);
+            if (out->install.can_run_cli()) {
+                post_log(c->hwnd, "Windhawk CLI: " + out->install.cli_path + " (" + out->install.discovery_source + ")");
+                auto args = cli::build_args_mod_list(out->install.cli_path, out->install.root_dir);
+                post_log(c->hwnd, "$ " + text::build_win32_cmdline(args));
+                auto pr = win::run_process_capture(args, out->install.root_dir, 15000, c->cancel,
+                    [&](const std::string& l, bool err) { if (err) post_log(c->hwnd, "  [stderr] " + l); });
+                if (pr.launched) {
+                    auto env = cli::parse_cli_envelope(pr.stdout_utf8);
+                    if (pr.exit_code == 0 && env.parsed && env.success) {
+                        cli::parse_mod_list_data(env.data, out->mods);
+                        out->cli_ok = true;
+                        post_log(c->hwnd, "  -> OK (" + std::to_string(out->mods.size()) + " mod)");
+                    } else {
+                        out->needs_uac = env.parsed && env.error.needs_elevation();
+                        out->error_text = cli::explain_exit_code(pr.exit_code, env.parsed ? &env.error : nullptr, c->lang);
+                        post_log(c->hwnd, "  -> exit " + std::to_string(pr.exit_code) + ": " + out->error_text);
+                    }
                 } else {
-                    out->needs_uac = env.parsed && env.error.needs_elevation();
-                    out->error_text = cli::explain_exit_code(pr.exit_code, env.parsed ? &env.error : nullptr, c->lang);
-                    post_log(c->hwnd, "  -> exit " + std::to_string(pr.exit_code) + ": " + out->error_text);
+                    out->error_text = "CreateProcessW error " + std::to_string(pr.win32_error);
                 }
             } else {
-                out->error_text = "CreateProcessW error " + std::to_string(pr.win32_error);
+                post_log(c->hwnd, "Windhawk 2.0 not detected (read-only check).");
             }
-        } else {
-            post_log(c->hwnd, "Windhawk 2.0 not detected (read-only check).");
+        }, &fi);
+        if (!ok) {
+            out->cli_ok = false;
+            out->error_text = win::seh::format_fault_summary(fi, c->lang == i18n::Lang::IT);
         }
         if (!PostMessageW(c->hwnd, WM_APP_REFRESH_DONE, 0, reinterpret_cast<LPARAM>(out))) delete out;
         delete c;
         return 0;
     }, ctx, 0, nullptr);
+    if (!worker_thread_) {
+        delete ctx;
+        set_busy(false, i18n::tr(lang_, "Impossibile avviare il thread di controllo.", "Unable to start refresh worker."));
+    }
 }
 
 void MainWindow::start_plan_worker(const planner::ActionPlan& plan, bool cont, const std::string& title) {
@@ -2778,53 +2904,64 @@ void MainWindow::start_plan_worker(const planner::ActionPlan& plan, bool cont, c
         res->total_exec = c->plan.executable_step_count();
         res->skipped = c->plan.skip_count;
 
-        int done = 0;
-        for (const auto& step : c->plan.steps) {
-            if (step.kind == planner::StepKind::SkipExisting || step.argv.empty()) {
-                post_log(c->hwnd, "[SKIP] " + step.mod_id + " — " + step.reason);
-                continue;
-            }
-            if (WaitForSingleObject(c->cancel, 0) == WAIT_OBJECT_0) { res->cancelled = true; break; }
+        win::seh::FaultInfo fi;
+        bool ok = win::seh::run("worker_plan", [&]() {
+            int done = 0;
+            for (const auto& step : c->plan.steps) {
+                if (step.kind == planner::StepKind::SkipExisting || step.argv.empty()) {
+                    post_log(c->hwnd, "[SKIP] " + step.mod_id + " — " + step.reason);
+                    continue;
+                }
+                if (WaitForSingleObject(c->cancel, 0) == WAIT_OBJECT_0) { res->cancelled = true; break; }
 
-            std::string step_name = step.mod_id.empty()
-                ? i18n::tr(c->lang, "Backup sicurezza...", "Safety backup...")
-                : step.mod_id;
-            if (const auto* cm = catalog::find_mod(step.mod_id)) step_name = friendly_title(*cm, c->lang);
-            std::string lbl = "[" + std::to_string(done + 1) + "/" + std::to_string(res->total_exec) + "] " + step_name;
-            post_progress(c->hwnd, res->total_exec > 0 ? (done * 100) / res->total_exec : 0, lbl);
-            post_log(c->hwnd, "$ " + text::build_win32_cmdline(step.argv));
+                std::string step_name = step.mod_id.empty()
+                    ? i18n::tr(c->lang, "Backup sicurezza...", "Safety backup...")
+                    : step.mod_id;
+                if (const auto* cm = catalog::find_mod(step.mod_id)) step_name = friendly_title(*cm, c->lang);
+                std::string lbl = "[" + std::to_string(done + 1) + "/" + std::to_string(res->total_exec) + "] " + step_name;
+                post_progress(c->hwnd, res->total_exec > 0 ? (done * 100) / res->total_exec : 0, lbl);
+                post_log(c->hwnd, "$ " + text::build_win32_cmdline(step.argv));
 
-            auto pr = win::run_process_capture(step.argv, c->root, 600000, c->cancel,
-                [&](const std::string& l, bool err) { if (err) post_log(c->hwnd, "  [stderr] " + l); });
-            if (pr.cancelled) { res->cancelled = true; post_log(c->hwnd, "  -> CANCELLED"); break; }
-            if (!pr.launched) {
-                ++res->failed;
-                res->error_lines.push_back(step_name + ": Win32 " + std::to_string(pr.win32_error));
-                if (!c->cont) break;
-                ++done; continue;
+                auto pr = win::run_process_capture(step.argv, c->root, 600000, c->cancel,
+                    [&](const std::string& l, bool err) { if (err) post_log(c->hwnd, "  [stderr] " + l); });
+                if (pr.cancelled) { res->cancelled = true; post_log(c->hwnd, "  -> CANCELLED"); break; }
+                if (!pr.launched) {
+                    ++res->failed;
+                    res->error_lines.push_back(step_name + ": Win32 " + std::to_string(pr.win32_error));
+                    if (!c->cont) break;
+                    ++done; continue;
+                }
+                auto env = cli::parse_cli_envelope(pr.stdout_utf8);
+                if (pr.exit_code == 0 && (!env.parsed || env.success)) {
+                    ++res->succeeded;
+                    post_log(c->hwnd, "  -> OK (exit 0)");
+                } else if (pr.exit_code == static_cast<int>(cli::ExitCode::RestartRequired)) {
+                    ++res->succeeded; res->restart_required = true;
+                    post_log(c->hwnd, "  -> OK (restart required, exit 8)");
+                } else {
+                    ++res->failed;
+                    if (env.parsed && env.error.needs_elevation()) res->needs_uac = true;
+                    std::string d = cli::explain_exit_code(pr.exit_code, env.parsed ? &env.error : nullptr, c->lang);
+                    res->error_lines.push_back(step_name + ": " + d);
+                    post_log(c->hwnd, "  -> FAILED (exit " + std::to_string(pr.exit_code) + "): " + d);
+                    if (res->needs_uac || !c->cont) break;
+                }
+                ++done;
+                post_progress(c->hwnd, res->total_exec > 0 ? (done * 100) / res->total_exec : 100);
             }
-            auto env = cli::parse_cli_envelope(pr.stdout_utf8);
-            if (pr.exit_code == 0 && (!env.parsed || env.success)) {
-                ++res->succeeded;
-                post_log(c->hwnd, "  -> OK (exit 0)");
-            } else if (pr.exit_code == static_cast<int>(cli::ExitCode::RestartRequired)) {
-                ++res->succeeded; res->restart_required = true;
-                post_log(c->hwnd, "  -> OK (restart required, exit 8)");
-            } else {
-                ++res->failed;
-                if (env.parsed && env.error.needs_elevation()) res->needs_uac = true;
-                std::string d = cli::explain_exit_code(pr.exit_code, env.parsed ? &env.error : nullptr, c->lang);
-                res->error_lines.push_back(step_name + ": " + d);
-                post_log(c->hwnd, "  -> FAILED (exit " + std::to_string(pr.exit_code) + "): " + d);
-                if (res->needs_uac || !c->cont) break;
-            }
-            ++done;
-            post_progress(c->hwnd, res->total_exec > 0 ? (done * 100) / res->total_exec : 100);
+        }, &fi);
+        if (!ok) {
+            ++res->failed;
+            res->error_lines.push_back(win::seh::format_fault_summary(fi, c->lang == i18n::Lang::IT));
         }
         if (!PostMessageW(c->hwnd, WM_APP_PLAN_DONE, 0, reinterpret_cast<LPARAM>(res))) delete res;
         delete c;
         return 0;
     }, ctx, 0, nullptr);
+    if (!worker_thread_) {
+        delete ctx;
+        set_busy(false, i18n::tr(lang_, "Impossibile avviare il thread operativo.", "Unable to start operation worker."));
+    }
 }
 
 void MainWindow::start_download_installer_worker(const InstallWindhawkChoice& choice) {
@@ -2838,47 +2975,58 @@ void MainWindow::start_download_installer_worker(const InstallWindhawkChoice& ch
         auto* c = static_cast<Ctx*>(p);
         auto* out = new InstallerPayload();
         out->choice = c->ch;
-        text::normalize_sha256(c->ch.asset.sha256_hex, out->expected_sha);
-        wchar_t tmp[MAX_PATH] = {}; GetTempPathW(MAX_PATH, tmp);
-        std::wstring dir = std::wstring(tmp) + L"WindhawkControlPanelRestorer";
-        SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
-        out->file_path = dir + L"\\" + text::utf8_to_wide(c->ch.asset.asset_name);
+        win::seh::FaultInfo fi;
+        bool ok = win::seh::run("worker_download_installer", [&]() {
+            text::normalize_sha256(c->ch.asset.sha256_hex, out->expected_sha);
+            wchar_t tmp[MAX_PATH] = {}; GetTempPathW(MAX_PATH, tmp);
+            std::wstring dir = std::wstring(tmp) + L"WindhawkControlPanelRestorer";
+            SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
+            out->file_path = dir + L"\\" + text::utf8_to_wide(c->ch.asset.asset_name);
 
-        post_log(c->hwnd, "HTTPS GET " + c->ch.asset.download_url);
-        auto dl = win::https_download_file(c->ch.asset.download_url, out->file_path, c->cancel,
-            [&](uint64_t got, uint64_t tot) {
-                uint64_t d = tot ? tot : c->ch.asset.size_bytes;
-                int pct = d > 0 ? static_cast<int>((got * 100) / d) : 0;
-                char buf[64];
-                std::snprintf(buf, sizeof(buf), "Download: %.1f / %.1f MB (%d%%)",
-                              got / (1024.0 * 1024.0), d / (1024.0 * 1024.0), pct);
-                post_progress(c->hwnd, pct, buf);
-            });
-        if (dl.cancelled) out->cancelled = true;
-        else if (!dl.ok) out->error_text = dl.error_text;
-        else {
-            out->downloaded = true;
-            text::normalize_sha256(dl.sha256_hex, out->computed_sha);
-            post_log(c->hwnd, "SHA-256: " + out->computed_sha);
-            if (!out->expected_sha.empty()) {
-                if (out->computed_sha == out->expected_sha) {
-                    out->sha_verified = true;
-                    post_log(c->hwnd, "SHA-256 OK!");
-                } else {
-                    out->sha_mismatch = true;
-                    out->error_text = "SHA-256 mismatch!";
-                    DeleteFileW(out->file_path.c_str());
+            post_log(c->hwnd, "HTTPS GET " + c->ch.asset.download_url);
+            auto dl = win::https_download_file(c->ch.asset.download_url, out->file_path, c->cancel,
+                [&](uint64_t got, uint64_t tot) {
+                    uint64_t d = tot ? tot : c->ch.asset.size_bytes;
+                    int pct = d > 0 ? static_cast<int>((got * 100) / d) : 0;
+                    char buf[64];
+                    std::snprintf(buf, sizeof(buf), "Download: %.1f / %.1f MB (%d%%)",
+                                  got / (1024.0 * 1024.0), d / (1024.0 * 1024.0), pct);
+                    post_progress(c->hwnd, pct, buf);
+                });
+            if (dl.cancelled) out->cancelled = true;
+            else if (!dl.ok) out->error_text = dl.error_text;
+            else {
+                out->downloaded = true;
+                text::normalize_sha256(dl.sha256_hex, out->computed_sha);
+                post_log(c->hwnd, "SHA-256: " + out->computed_sha);
+                if (!out->expected_sha.empty()) {
+                    if (out->computed_sha == out->expected_sha) {
+                        out->sha_verified = true;
+                        post_log(c->hwnd, "SHA-256 OK!");
+                    } else {
+                        out->sha_mismatch = true;
+                        out->error_text = "SHA-256 mismatch!";
+                        DeleteFileW(out->file_path.c_str());
+                    }
+                }
+                if (!out->sha_mismatch) {
+                    out->auth = win::verify_authenticode_signature(out->file_path);
+                    post_log(c->hwnd, "Authenticode: " + out->auth.summary);
                 }
             }
-            if (!out->sha_mismatch) {
-                out->auth = win::verify_authenticode_signature(out->file_path);
-                post_log(c->hwnd, "Authenticode: " + out->auth.summary);
-            }
+        }, &fi);
+        if (!ok) {
+            out->downloaded = false;
+            out->error_text = win::seh::format_fault_summary(fi, c->lang == i18n::Lang::IT);
         }
         if (!PostMessageW(c->hwnd, WM_APP_INSTALLER_DONE, 0, reinterpret_cast<LPARAM>(out))) delete out;
         delete c;
         return 0;
     }, ctx, 0, nullptr);
+    if (!worker_thread_) {
+        delete ctx;
+        set_busy(false, i18n::tr(lang_, "Impossibile avviare il thread di download.", "Unable to start download worker."));
+    }
 }
 
 void MainWindow::start_backup_export_worker(const std::string& dest_file) {
@@ -2891,22 +3039,33 @@ void MainWindow::start_backup_export_worker(const std::string& dest_file) {
     worker_thread_ = CreateThread(nullptr, 0, [](LPVOID p) -> DWORD {
         auto* c = static_cast<Ctx*>(p);
         auto* out = new BackupPayload();
-        auto args = cli::build_args_data_export(c->cli, c->root, c->dest, true);
-        post_log(c->hwnd, "$ " + text::build_win32_cmdline(args));
-        auto pr = win::run_process_capture(args, c->root, 60000, c->cancel, nullptr);
-        out->cancelled = pr.cancelled;
-        auto env = cli::parse_cli_envelope(pr.stdout_utf8);
-        if (pr.launched && pr.exit_code == 0 && (!env.parsed || env.success)) {
-            out->ok = true;
-            out->summary = std::string(i18n::tr(c->lang, "Backup salvato:\n", "Backup saved:\n")) + c->dest;
-        } else {
-            out->needs_uac = env.parsed && env.error.needs_elevation();
-            out->summary = cli::explain_exit_code(pr.exit_code, env.parsed ? &env.error : nullptr, c->lang);
+        win::seh::FaultInfo fi;
+        bool ok = win::seh::run("worker_backup_export", [&]() {
+            auto args = cli::build_args_data_export(c->cli, c->root, c->dest, true);
+            post_log(c->hwnd, "$ " + text::build_win32_cmdline(args));
+            auto pr = win::run_process_capture(args, c->root, 60000, c->cancel, nullptr);
+            out->cancelled = pr.cancelled;
+            auto env = cli::parse_cli_envelope(pr.stdout_utf8);
+            if (pr.launched && pr.exit_code == 0 && (!env.parsed || env.success)) {
+                out->ok = true;
+                out->summary = std::string(i18n::tr(c->lang, "Backup salvato:\n", "Backup saved:\n")) + c->dest;
+            } else {
+                out->needs_uac = env.parsed && env.error.needs_elevation();
+                out->summary = cli::explain_exit_code(pr.exit_code, env.parsed ? &env.error : nullptr, c->lang);
+            }
+        }, &fi);
+        if (!ok) {
+            out->ok = false;
+            out->summary = win::seh::format_fault_summary(fi, c->lang == i18n::Lang::IT);
         }
         if (!PostMessageW(c->hwnd, WM_APP_BACKUP_DONE, 0, reinterpret_cast<LPARAM>(out))) delete out;
         delete c;
         return 0;
     }, ctx, 0, nullptr);
+    if (!worker_thread_) {
+        delete ctx;
+        set_busy(false, i18n::tr(lang_, "Impossibile avviare il thread di backup.", "Unable to start backup worker."));
+    }
 }
 
 void MainWindow::start_backup_import_worker(const std::string& src_file, bool ov, bool rst) {
@@ -2920,22 +3079,33 @@ void MainWindow::start_backup_import_worker(const std::string& src_file, bool ov
         auto* c = static_cast<Ctx*>(p);
         auto* out = new BackupPayload();
         out->is_import = true;
-        auto args = cli::build_args_data_import(c->cli, c->root, c->src, c->ov, c->rst, true);
-        post_log(c->hwnd, "$ " + text::build_win32_cmdline(args));
-        auto pr = win::run_process_capture(args, c->root, 120000, c->cancel, nullptr);
-        out->cancelled = pr.cancelled;
-        auto env = cli::parse_cli_envelope(pr.stdout_utf8);
-        if (pr.launched && (pr.exit_code == 0 || pr.exit_code == 8)) {
-            out->ok = true; out->restart_required = (pr.exit_code == 8);
-            out->summary = i18n::tr(c->lang, "Backup ripristinato con successo!", "Backup restored successfully!");
-        } else {
-            out->needs_uac = env.parsed && env.error.needs_elevation();
-            out->summary = cli::explain_exit_code(pr.exit_code, env.parsed ? &env.error : nullptr, c->lang);
+        win::seh::FaultInfo fi;
+        bool ok = win::seh::run("worker_backup_import", [&]() {
+            auto args = cli::build_args_data_import(c->cli, c->root, c->src, c->ov, c->rst, true);
+            post_log(c->hwnd, "$ " + text::build_win32_cmdline(args));
+            auto pr = win::run_process_capture(args, c->root, 120000, c->cancel, nullptr);
+            out->cancelled = pr.cancelled;
+            auto env = cli::parse_cli_envelope(pr.stdout_utf8);
+            if (pr.launched && (pr.exit_code == 0 || pr.exit_code == 8)) {
+                out->ok = true; out->restart_required = (pr.exit_code == 8);
+                out->summary = i18n::tr(c->lang, "Backup ripristinato con successo!", "Backup restored successfully!");
+            } else {
+                out->needs_uac = env.parsed && env.error.needs_elevation();
+                out->summary = cli::explain_exit_code(pr.exit_code, env.parsed ? &env.error : nullptr, c->lang);
+            }
+        }, &fi);
+        if (!ok) {
+            out->ok = false;
+            out->summary = win::seh::format_fault_summary(fi, c->lang == i18n::Lang::IT);
         }
         if (!PostMessageW(c->hwnd, WM_APP_BACKUP_DONE, 0, reinterpret_cast<LPARAM>(out))) delete out;
         delete c;
         return 0;
     }, ctx, 0, nullptr);
+    if (!worker_thread_) {
+        delete ctx;
+        set_busy(false, i18n::tr(lang_, "Impossibile avviare il thread di ripristino.", "Unable to start restore worker."));
+    }
 }
 
 void MainWindow::prompt_uac_relaunch_if_needed(const std::string& reason) {

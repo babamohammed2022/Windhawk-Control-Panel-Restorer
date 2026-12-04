@@ -25,6 +25,7 @@ CORE_SRCS=(
 )
 
 WIN_SRCS=(
+    "${ROOT_DIR}/src/win/seh_guard.cpp"
     "${ROOT_DIR}/src/win/os_info.cpp"
     "${ROOT_DIR}/src/win/process_runner.cpp"
     "${ROOT_DIR}/src/win/windhawk_detect.cpp"
@@ -70,6 +71,12 @@ echo "==> Building tests_unit.exe (Windows unit test binary)..."
     "${CORE_SRCS[@]}" "${ROOT_DIR}/tests/test_core.cpp" \
     -o "${OUT_DIR}/tests_unit.exe" \
     "${STATIC_LDFLAGS[@]}"
+
+echo "==> Building tests_seh.exe (Windows frame-based SEH non-VEH test binary)..."
+"${CXX}" "${COMMON_FLAGS[@]}" \
+    "${ROOT_DIR}/src/win/seh_guard.cpp" "${ROOT_DIR}/tests/test_seh.cpp" \
+    -o "${OUT_DIR}/tests_seh.exe" \
+    "${STATIC_LDFLAGS[@]}" -luser32
 
 if command -v g++ >/dev/null 2>&1; then
     echo "==> Building native Linux unit test runner (tests_unit_linux)..."

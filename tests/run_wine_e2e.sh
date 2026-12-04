@@ -32,6 +32,11 @@ fi
 echo "==> 2. Running Windows unit test PE under Wine..."
 "${WINE_BIN}" "${BIN_DIR}/tests_unit.exe"
 
+if [[ -f "${BIN_DIR}/tests_seh.exe" ]]; then
+    echo "==> 2b. Running Windows frame-based SEH (non-VEH) anti-crash tests under Wine..."
+    "${WINE_BIN}" "${BIN_DIR}/tests_seh.exe"
+fi
+
 echo "==> 3. Running direct mock-windhawk-cli contract tests under Wine..."
 MOCK_DIR="${ART_DIR}/mock-windhawk"
 rm -rf "${MOCK_DIR}"

@@ -2,6 +2,7 @@
 #include "../core/mod_catalog.h"
 #include "../core/text_util.h"
 #include "../win/process_runner.h"
+#include "../win/seh_guard.h"
 
 #include <commdlg.h>
 #include <shlobj.h>
@@ -42,7 +43,21 @@ struct ModalLoopState {
     std::function<LRESULT(HWND, UINT, WPARAM, LPARAM)> handler;
 };
 
+LRESULT CALLBACK modal_wnd_proc_inner(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+
 LRESULT CALLBACK modal_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    LRESULT ret = 0;
+    bool ok = win::seh::run("modal_wnd_proc", [&]() {
+        ret = modal_wnd_proc_inner(hwnd, msg, wp, lp);
+    });
+    if (!ok) {
+        if (msg == WM_PAINT) ValidateRect(hwnd, nullptr);
+        return DefWindowProcW(hwnd, msg, wp, lp);
+    }
+    return ret;
+}
+
+LRESULT CALLBACK modal_wnd_proc_inner(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     auto* st = reinterpret_cast<ModalLoopState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
     if (msg == WM_NCCREATE) {
         auto* cs = reinterpret_cast<CREATESTRUCTW*>(lp);
@@ -965,60 +980,69 @@ void show_about_dialog(HWND owner, const Theme& th, i18n::Lang lang,
 }
 
 std::string browse_for_folder(HWND owner, const std::wstring& title, const std::string& initial_dir) {
-    BROWSEINFOW bi{};
-    bi.hwndOwner = owner;
-    bi.lpszTitle = title.c_str();
-    bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_EDITBOX;
-    std::wstring init_w = text::utf8_to_wide(initial_dir);
-    if (!init_w.empty()) {
-        bi.lParam = reinterpret_cast<LPARAM>(init_w.c_str());
-        bi.lpfn = [](HWND hwnd, UINT uMsg, LPARAM, LPARAM lpData) -> int {
-            if (uMsg == BFFM_INITIALIZED && lpData) {
-                SendMessageW(hwnd, BFFM_SETSELECTIONW, TRUE, lpData);
+    return win::seh::run_or<std::string>("browse_for_folder", {}, [&]() -> std::string {
+        BROWSEINFOW bi{};
+        bi.hwndOwner = owner;
+        bi.lpszTitle = title.c_str();
+        bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_EDITBOX;
+        std::wstring init_w = text::utf8_to_wide(initial_dir);
+        if (!init_w.empty()) {
+            DWORD da = GetFileAttributesW(init_w.c_str());
+            if (da != INVALID_FILE_ATTRIBUTES && (da & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+                bi.lParam = reinterpret_cast<LPARAM>(init_w.c_str());
+                bi.lpfn = [](HWND hwnd, UINT uMsg, LPARAM, LPARAM lpData) -> int {
+                    if (uMsg == BFFM_INITIALIZED && lpData) {
+                        SendMessageW(hwnd, BFFM_SETSELECTIONW, TRUE, lpData);
+                    }
+                    return 0;
+                };
             }
-            return 0;
-        };
-    }
-    PIDLIST_ABSOLUTE pidl = SHBrowseForFolderW(&bi);
-    if (!pidl) return {};
-    wchar_t path[MAX_PATH] = {};
-    std::string out;
-    if (SHGetPathFromIDListW(pidl, path)) {
-        out = text::wide_to_utf8(path);
-    }
-    CoTaskMemFree(pidl);
-    return out;
+        }
+        PIDLIST_ABSOLUTE pidl = SHBrowseForFolderW(&bi);
+        if (!pidl) return {};
+        wchar_t path[MAX_PATH] = {};
+        std::string out;
+        if (SHGetPathFromIDListW(pidl, path)) {
+            out = text::wide_to_utf8(path);
+        }
+        CoTaskMemFree(pidl);
+        return out;
+    });
 }
 
 std::string browse_save_file(HWND owner, const wchar_t* title, const wchar_t* filter,
                              const wchar_t* default_ext, const std::wstring& default_name) {
-    wchar_t buf[MAX_PATH] = {};
-    wcsncpy(buf, default_name.c_str(), MAX_PATH - 1);
-    OPENFILENAMEW ofn{};
-    ofn.lStructSize = sizeof(ofn);
-    ofn.hwndOwner = owner;
-    ofn.lpstrTitle = title;
-    ofn.lpstrFilter = filter;
-    ofn.lpstrDefExt = default_ext;
-    ofn.lpstrFile = buf;
-    ofn.nMaxFile = MAX_PATH;
-    ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-    if (!GetSaveFileNameW(&ofn)) return {};
-    return text::wide_to_utf8(buf);
+    return win::seh::run_or<std::string>("browse_save_file", {}, [&]() -> std::string {
+        wchar_t buf[MAX_PATH] = {};
+        wcsncpy(buf, default_name.c_str(), MAX_PATH - 1);
+        OPENFILENAMEW ofn{};
+        ofn.lStructSize = sizeof(ofn);
+        ofn.hwndOwner = owner;
+        ofn.lpstrTitle = title;
+        ofn.lpstrFilter = filter;
+        ofn.lpstrDefExt = default_ext;
+        ofn.lpstrFile = buf;
+        ofn.nMaxFile = MAX_PATH;
+        ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        if (!GetSaveFileNameW(&ofn)) return {};
+        return text::wide_to_utf8(buf);
+    });
 }
 
 std::string browse_open_file(HWND owner, const wchar_t* title, const wchar_t* filter) {
-    wchar_t buf[MAX_PATH] = {};
-    OPENFILENAMEW ofn{};
-    ofn.lStructSize = sizeof(ofn);
-    ofn.hwndOwner = owner;
-    ofn.lpstrTitle = title;
-    ofn.lpstrFilter = filter;
-    ofn.lpstrFile = buf;
-    ofn.nMaxFile = MAX_PATH;
-    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-    if (!GetOpenFileNameW(&ofn)) return {};
-    return text::wide_to_utf8(buf);
+    return win::seh::run_or<std::string>("browse_open_file", {}, [&]() -> std::string {
+        wchar_t buf[MAX_PATH] = {};
+        OPENFILENAMEW ofn{};
+        ofn.lStructSize = sizeof(ofn);
+        ofn.hwndOwner = owner;
+        ofn.lpstrTitle = title;
+        ofn.lpstrFilter = filter;
+        ofn.lpstrFile = buf;
+        ofn.nMaxFile = MAX_PATH;
+        ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        if (!GetOpenFileNameW(&ofn)) return {};
+        return text::wide_to_utf8(buf);
+    });
 }
 
 } // namespace cpl::ui

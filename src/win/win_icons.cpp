@@ -1,4 +1,5 @@
 #include "win_icons.h"
+#include "seh_guard.h"
 
 #include <objidl.h>
 #include <algorithm>
@@ -52,16 +53,20 @@ bool g_gdip_ready = false;
 } // namespace
 
 ScopedGdiPlus::ScopedGdiPlus() {
-    Gdiplus::GdiplusStartupInput input;
-    input.GdiplusVersion = 1;
-    ok_ = (Gdiplus::GdiplusStartup(&token_, &input, nullptr) == Gdiplus::Ok);
-    if (ok_) g_gdip_ready = true;
+    seh::run("gdiplus_startup", [&]() {
+        Gdiplus::GdiplusStartupInput input;
+        input.GdiplusVersion = 1;
+        ok_ = (Gdiplus::GdiplusStartup(&token_, &input, nullptr) == Gdiplus::Ok);
+        if (ok_) g_gdip_ready = true;
+    });
 }
 
 ScopedGdiPlus::~ScopedGdiPlus() {
     if (ok_) {
         g_gdip_ready = false;
-        Gdiplus::GdiplusShutdown(token_);
+        seh::run("gdiplus_shutdown", [&]() {
+            Gdiplus::GdiplusShutdown(token_);
+        });
         ok_ = false;
         token_ = 0;
     }
@@ -1494,49 +1499,60 @@ std::unique_ptr<Bitmap> resample_bicubic(Bitmap& src, int target_px) {
 // Extract native Windows System32 icon at the HIGHEST available resolution (256 -> 64 -> 48 -> 32)
 // and resample smoothly via GDI+ HighQualityBicubic.
 std::unique_ptr<Bitmap> extract_real_sys_icon_bitmap(const wchar_t* dll_name, int icon_index, int target_px) {
-    wchar_t sysdir[MAX_PATH]{};
-    UINT n = GetSystemDirectoryW(sysdir, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH - 32) return nullptr;
+    if (!g_gdip_ready || !dll_name) return nullptr;
+    std::unique_ptr<Bitmap> out;
+    seh::run("extract_sys_icon", [&]() {
+        wchar_t sysdir[MAX_PATH]{};
+        UINT n = GetSystemDirectoryW(sysdir, MAX_PATH);
+        if (n == 0 || n >= MAX_PATH - 32) return;
 
-    std::wstring path = std::wstring(sysdir) + L"\\" + dll_name;
-    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return nullptr;
+        std::wstring path = std::wstring(sysdir) + L"\\" + dll_name;
+        DWORD attrs = GetFileAttributesW(path.c_str());
+        if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0) return;
 
-    // Request high-res native frames first so GDI+ bicubic downsampling produces crisp edges.
-    const int candidates[] = {256, 64, 48, 32};
-    for (int req : candidates) {
-        if (req < target_px && target_px > 32) continue;
-        HICON hi = nullptr;
-        UINT id = 0;
-        UINT got = PrivateExtractIconsW(path.c_str(), icon_index, req, req, &hi, &id, 1, LR_DEFAULTCOLOR);
-        if (got >= 1 && hi) {
-            auto src = hicon_to_argb_bitmap(hi);
-            DestroyIcon(hi);
-            if (src && static_cast<int>(src->GetWidth()) >= 24) {
-                if (static_cast<int>(src->GetWidth()) == target_px &&
-                    static_cast<int>(src->GetHeight()) == target_px) {
-                    return src;
+        // Request high-res native frames first so GDI+ bicubic downsampling produces crisp edges.
+        const int candidates[] = {256, 64, 48, 32};
+        for (int req : candidates) {
+            if (req < target_px && target_px > 32) continue;
+            HICON hi = nullptr;
+            UINT id = 0;
+            UINT got = PrivateExtractIconsW(path.c_str(), icon_index, req, req, &hi, &id, 1, LR_DEFAULTCOLOR);
+            if (got >= 1 && hi) {
+                auto src = hicon_to_argb_bitmap(hi);
+                DestroyIcon(hi);
+                if (src && static_cast<int>(src->GetWidth()) >= 24) {
+                    if (static_cast<int>(src->GetWidth()) == target_px &&
+                        static_cast<int>(src->GetHeight()) == target_px) {
+                        out = std::move(src);
+                    } else {
+                        out = resample_bicubic(*src, target_px);
+                    }
+                    return;
                 }
-                return resample_bicubic(*src, target_px);
             }
         }
-    }
-    return nullptr;
+    });
+    return out;
 }
 
-// Render a 2x supersampled GDI+ vector glyph into a target_px x target_px PARGB Bitmap.
+// Render a 3x supersampled GDI+ vector glyph into a target_px x target_px PARGB Bitmap.
 std::unique_ptr<Bitmap> render_glyph_bitmap(ModIconIndex idx, int target_px) {
-    target_px = std::clamp(target_px, 12, 256);
-    // 2x-4x supersampling yields razor-sharp strokes even at 16px / 26px.
-    const int super_px = std::clamp(target_px * 3, 96, 256);
-    Bitmap hi(super_px, super_px, PixelFormat32bppPARGB);
-    {
-        Graphics g(&hi);
-        g.Clear(Color(0, 0, 0, 0));
-        float scale = static_cast<float>(super_px) / 64.0f;
-        g.ScaleTransform(scale, scale);
-        render_vector_glyph_64(g, idx);
-    }
-    return resample_bicubic(hi, target_px);
+    if (!g_gdip_ready) return nullptr;
+    std::unique_ptr<Bitmap> out;
+    seh::run("render_glyph_bitmap", [&]() {
+        int clamped = std::clamp(target_px, 12, 256);
+        const int super_px = std::clamp(clamped * 3, 96, 256);
+        Bitmap hi(super_px, super_px, PixelFormat32bppPARGB);
+        {
+            Graphics g(&hi);
+            g.Clear(Color(0, 0, 0, 0));
+            float scale = static_cast<float>(super_px) / 64.0f;
+            g.ScaleTransform(scale, scale);
+            render_vector_glyph_64(g, idx);
+        }
+        out = resample_bicubic(hi, clamped);
+    });
+    return out;
 }
 
 // Extract the REAL Windows Control Panel icon (imageres.dll,-27 / control.exe,0 / shell32.dll,-22)

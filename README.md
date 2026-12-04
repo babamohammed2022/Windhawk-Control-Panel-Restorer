@@ -156,6 +156,7 @@ The platform-independent core library includes 282 unit test assertions that can
 ```bash
 ./out-mingw/tests_unit_linux      # Runs the native Linux unit test suite
 wine64 ./out-mingw/tests_unit.exe # Runs the Windows PE unit test binary under Wine
+wine64 ./out-mingw/tests_seh.exe  # Runs the 55 frame-based SEH (non-VEH) anti-crash assertions
 ```
 
 ### Headless GUI E2E Suite on Linux (Wine + Xvfb)
@@ -190,6 +191,7 @@ The table below distinguishes components that have already been verified from th
 | `windhawk-cli.exe` (`2.0.0-beta.1`) contract and 18 `.wh.cpp` sources | **Verified against official sources** | Full verification notes are recorded in [`docs/CLI_VERIFICATION.md`](docs/CLI_VERIFICATION.md). |
 | MinGW-w64 x64 cross-compilation with static runtime and `gdiplus.dll` | **Verified** | The build completes with zero warnings under GCC 14 (`win32` threading model). |
 | Core unit tests (282 assertions) | **Verified** | All 282 assertions pass on native Linux and inside Wine 10.0 (`tests_unit.exe`), including Windows 8.1/8/7/Server 2012 R2 checks. |
+| Frame-based SEH anti-crash tests (55 assertions, non-VEH) | **Verified** | All 55 assertions pass inside Wine 10.0 (`tests_seh.exe`) in both Windows 10 and Windows 8.1 (`6.3.9600`) modes, with zero `AddVectoredExceptionHandler` imports. |
 | GDI+ icon rendering, `Optional (3)` filter, IT/EN switching, presets, dialogs, and live mock log | **Verified in Wine 10.0 + Xvfb** | All generated screenshots have been visually inspected after running the E2E suite. |
 | Windhawk `2.0.0-beta.1` download, SHA-256, Authenticode, `/S /PORTABLE` and `/S /STANDARD`, and full CLI lifecycle | **Verified on real Windows** | These flows were tested on Windows Server 2025 (`10.0.26100` x64, Administrator) using the prior `v2b` build. |
 | Live installation of `performance-info-tools-restorer` and opening the restored applet | **Verified on real Windows** | Windhawk downloaded `PerfCenterCPL.dll` and opened the classic applet without restarting (`docs/screenshots/windows-real-applet.png`). |

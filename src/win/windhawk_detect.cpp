@@ -1,5 +1,6 @@
 #include "windhawk_detect.h"
 #include "process_runner.h"
+#include "seh_guard.h"
 #include "../core/text_util.h"
 #include "../core/windhawk_ini.h"
 
@@ -142,40 +143,47 @@ std::wstring query_reg_string(HKEY root, const wchar_t* subkey, const wchar_t* v
 } // namespace
 
 std::string read_pe_version_string(const std::wstring& file_path) {
-    DWORD handle = 0;
-    DWORD sz = GetFileVersionInfoSizeW(file_path.c_str(), &handle);
-    if (sz == 0 || sz > 1024 * 1024) return {};
-    std::vector<BYTE> data(sz);
-    if (!GetFileVersionInfoW(file_path.c_str(), 0, sz, data.data())) return {};
+    if (file_path.empty() || !file_exists_w(file_path)) return {};
+    std::string out;
+    seh::run("read_pe_version_string", [&]() {
+        DWORD handle = 0;
+        DWORD sz = GetFileVersionInfoSizeW(file_path.c_str(), &handle);
+        if (sz == 0 || sz > 1024 * 1024) return;
+        std::vector<BYTE> data(sz);
+        if (!GetFileVersionInfoW(file_path.c_str(), 0, sz, data.data())) return;
 
-    // Try ProductVersion string first (preserves "-beta.1" suffix from embed-resource)
-    struct LangCp { WORD lang; WORD cp; };
-    LangCp* trans = nullptr;
-    UINT trans_len = 0;
-    if (VerQueryValueW(data.data(), L"\\VarFileInfo\\Translation", reinterpret_cast<LPVOID*>(&trans), &trans_len) &&
-        trans && trans_len >= sizeof(LangCp)) {
-        wchar_t query[96];
-        std::swprintf(query, 96, L"\\StringFileInfo\\%04x%04x\\ProductVersion", trans[0].lang, trans[0].cp);
-        LPWSTR str = nullptr;
-        UINT slen = 0;
-        if (VerQueryValueW(data.data(), query, reinterpret_cast<LPVOID*>(&str), &slen) && str && slen > 0) {
-            std::string s = text::trim(text::wide_to_utf8(std::wstring(str)));
-            if (!s.empty()) return s;
+        // Try ProductVersion string first (preserves "-beta.1" suffix from embed-resource)
+        struct LangCp { WORD lang; WORD cp; };
+        LangCp* trans = nullptr;
+        UINT trans_len = 0;
+        if (VerQueryValueW(data.data(), L"\\VarFileInfo\\Translation", reinterpret_cast<LPVOID*>(&trans), &trans_len) &&
+            trans && trans_len >= sizeof(LangCp)) {
+            wchar_t query[96];
+            std::swprintf(query, 96, L"\\StringFileInfo\\%04x%04x\\ProductVersion", trans[0].lang, trans[0].cp);
+            LPWSTR str = nullptr;
+            UINT slen = 0;
+            if (VerQueryValueW(data.data(), query, reinterpret_cast<LPVOID*>(&str), &slen) && str && slen > 0) {
+                // Bound string length by slen in case a malformed version resource lacks NUL terminator.
+                size_t safe_len = 0;
+                while (safe_len < slen && str[safe_len] != L'\0') ++safe_len;
+                std::string s = text::trim(text::wide_to_utf8(std::wstring(str, safe_len)));
+                if (!s.empty()) { out = std::move(s); return; }
+            }
         }
-    }
 
-    // Fallback to fixed VS_FIXEDFILEINFO
-    VS_FIXEDFILEINFO* ffi = nullptr;
-    UINT flen = 0;
-    if (VerQueryValueW(data.data(), L"\\", reinterpret_cast<LPVOID*>(&ffi), &flen) && ffi && flen >= sizeof(VS_FIXEDFILEINFO)) {
-        char buf[64];
-        std::snprintf(buf, sizeof(buf), "%u.%u.%u",
-                      static_cast<unsigned>(HIWORD(ffi->dwProductVersionMS)),
-                      static_cast<unsigned>(LOWORD(ffi->dwProductVersionMS)),
-                      static_cast<unsigned>(HIWORD(ffi->dwProductVersionLS)));
-        return buf;
-    }
-    return {};
+        // Fallback to fixed VS_FIXEDFILEINFO
+        VS_FIXEDFILEINFO* ffi = nullptr;
+        UINT flen = 0;
+        if (VerQueryValueW(data.data(), L"\\", reinterpret_cast<LPVOID*>(&ffi), &flen) && ffi && flen >= sizeof(VS_FIXEDFILEINFO)) {
+            char buf[64];
+            std::snprintf(buf, sizeof(buf), "%u.%u.%u",
+                          static_cast<unsigned>(HIWORD(ffi->dwProductVersionMS)),
+                          static_cast<unsigned>(LOWORD(ffi->dwProductVersionMS)),
+                          static_cast<unsigned>(HIWORD(ffi->dwProductVersionLS)));
+            out = buf;
+        }
+    });
+    return out;
 }
 
 cli::WindhawkInstall inspect_windhawk_dir(const std::string& dir_utf8, const std::string& source_label) {

@@ -7,6 +7,8 @@
 #include <shellapi.h>
 
 #include "main_window.h"
+#include "../win/os_info.h"
+#include "../win/seh_guard.h"
 #include "../win/win_icons.h"
 #include "../core/text_util.h"
 
@@ -77,37 +79,78 @@ void enable_per_monitor_dpi_fallback() {
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int show_cmd) {
-    enable_per_monitor_dpi_fallback();
+    // Install strictly SEH (non-VEH) process guards and suppress OS missing-DLL/file modal popups.
+    const bool default_it = (cpl::win::detect_default_ui_language() == cpl::i18n::Lang::IT);
+    cpl::win::seh::install_process_guards(default_it);
 
-    // Initialize COM (STA) for SHBrowseForFolderW / ShellExecuteExW
-    HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    cpl::win::seh::run("dpi_init", []() { enable_per_monitor_dpi_fallback(); });
 
-    // Initialize GDI+ for crisp anti-aliased icons, checkboxes, orbs, and rounded UI elements
-    cpl::win::ScopedGdiPlus gdip_guard;
-
-    INITCOMMONCONTROLSEX icc{};
-    icc.dwSize = sizeof(icc);
-    icc.dwICC = ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES | ICC_PROGRESS_CLASS | ICC_STANDARD_CLASSES;
-    InitCommonControlsEx(&icc);
-
-    auto opts = parse_startup_args();
-    int exit_code = 0;
-    {
-        cpl::ui::MainWindow win(opts);
-        if (!win.create(hinst, show_cmd)) {
-            MessageBoxW(nullptr, L"Failed to create main window.", L"Windhawk Control Panel Restorer", MB_OK | MB_ICONERROR);
-            exit_code = 1;
-        } else {
-            MSG msg{};
-            while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-                if (IsDialogMessageW(win.hwnd(), &msg)) continue;
-                TranslateMessage(&msg);
-                DispatchMessageW(&msg);
-            }
-            exit_code = static_cast<int>(msg.wParam);
-        }
+    auto opts = cpl::win::seh::run_or<cpl::ui::AppStartupOptions>(
+        "parse_args", cpl::ui::AppStartupOptions{}, []() { return parse_startup_args(); });
+    if (opts.lang_overridden) {
+        cpl::win::seh::set_crash_ui_language(opts.lang == cpl::i18n::Lang::IT);
     }
 
-    if (SUCCEEDED(hr)) CoUninitialize();
+    int exit_code = 0;
+    cpl::win::seh::FaultInfo top_fault;
+    bool ran_ok = cpl::win::seh::run("wWinMain", [&]() {
+        // Initialize COM (STA) for SHBrowseForFolderW / ShellExecuteExW
+        HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+
+        // Initialize GDI+ for crisp anti-aliased icons, checkboxes, orbs, and rounded UI elements
+        cpl::win::ScopedGdiPlus gdip_guard;
+
+        INITCOMMONCONTROLSEX icc{};
+        icc.dwSize = sizeof(icc);
+        icc.dwICC = ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES | ICC_PROGRESS_CLASS | ICC_STANDARD_CLASSES;
+        InitCommonControlsEx(&icc);
+
+        {
+            cpl::ui::MainWindow win(opts);
+            if (!win.create(hinst, show_cmd)) {
+                bool is_it = opts.lang_overridden ? (opts.lang == cpl::i18n::Lang::IT) : default_it;
+                MessageBoxW(nullptr,
+                            is_it ? L"Impossibile creare la finestra principale." : L"Failed to create main window.",
+                            L"Windhawk Control Panel Restorer", MB_OK | MB_ICONERROR);
+                exit_code = 1;
+            } else {
+                MSG msg{};
+                for (;;) {
+                    BOOL gm = GetMessageW(&msg, nullptr, 0, 0);
+                    if (gm == 0) {
+                        exit_code = static_cast<int>(msg.wParam);
+                        break;
+                    }
+                    if (gm == -1) {
+                        // Invalid window handle error: exit message loop cleanly instead of spinning.
+                        exit_code = 1;
+                        break;
+                    }
+                    cpl::win::seh::run("msg_dispatch", [&]() {
+                        if (win.hwnd() && IsWindow(win.hwnd()) && IsDialogMessageW(win.hwnd(), &msg)) {
+                            return;
+                        }
+                        TranslateMessage(&msg);
+                        DispatchMessageW(&msg);
+                    });
+                }
+            }
+        }
+
+        if (SUCCEEDED(hr)) CoUninitialize();
+    }, &top_fault, true);
+
+    if (!ran_ok) {
+        exit_code = 1;
+        bool is_it = opts.lang_overridden ? (opts.lang == cpl::i18n::Lang::IT) : default_it;
+        std::string summary = cpl::win::seh::format_fault_summary(top_fault, is_it);
+        if (!top_fault.log_path.empty()) {
+            summary += is_it ? ("\n\nLog salvato in:\n" + top_fault.log_path)
+                             : ("\n\nLog saved to:\n" + top_fault.log_path);
+        }
+        MessageBoxW(nullptr, cpl::text::utf8_to_wide(summary).c_str(),
+                    L"Windhawk Control Panel Restorer", MB_OK | MB_ICONERROR);
+    }
+
     return exit_code;
 }

@@ -1,4 +1,5 @@
 #include "os_info.h"
+#include "seh_guard.h"
 #include "../core/text_util.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -145,61 +146,67 @@ std::string format_windows_label(uint32_t major, uint32_t minor, uint32_t build,
 
 conflicts::HostEnvironment detect_host_environment() {
     conflicts::HostEnvironment env;
-    env.is_elevated = is_process_elevated();
+    seh::run("detect_host_environment", [&]() {
+        env.is_elevated = is_process_elevated();
 
-    std::string wine_ver;
-    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
-    if (ntdll) {
-        auto rtl_get_ver = reinterpret_cast<RtlGetVersionFn>(
-            reinterpret_cast<void*>(GetProcAddress(ntdll, "RtlGetVersion")));
-        if (rtl_get_ver) {
-            OSVERSIONINFOEXW osvi{};
-            osvi.dwOSVersionInfoSize = sizeof(osvi);
-            if (rtl_get_ver(&osvi) == 0) {
-                env.major = osvi.dwMajorVersion;
-                env.minor = osvi.dwMinorVersion;
-                env.build = osvi.dwBuildNumber;
-                env.is_server = (osvi.wProductType == VER_NT_SERVER ||
-                                 osvi.wProductType == VER_NT_DOMAIN_CONTROLLER);
+        std::string wine_ver;
+        HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+        if (ntdll) {
+            auto rtl_get_ver = reinterpret_cast<RtlGetVersionFn>(
+                reinterpret_cast<void*>(GetProcAddress(ntdll, "RtlGetVersion")));
+            if (rtl_get_ver) {
+                OSVERSIONINFOEXW osvi{};
+                osvi.dwOSVersionInfoSize = sizeof(osvi);
+                if (rtl_get_ver(&osvi) == 0) {
+                    env.major = osvi.dwMajorVersion;
+                    env.minor = osvi.dwMinorVersion;
+                    env.build = osvi.dwBuildNumber;
+                    env.is_server = (osvi.wProductType == VER_NT_SERVER ||
+                                     osvi.wProductType == VER_NT_DOMAIN_CONTROLLER);
+                }
+            }
+            auto wine_fn = reinterpret_cast<WineGetVersionFn>(
+                reinterpret_cast<void*>(GetProcAddress(ntdll, "wine_get_version")));
+            if (wine_fn) {
+                env.is_wine = true;
+                const char* wv = wine_fn();
+                if (wv) wine_ver = wv;
             }
         }
-        auto wine_fn = reinterpret_cast<WineGetVersionFn>(
-            reinterpret_cast<void*>(GetProcAddress(ntdll, "wine_get_version")));
-        if (wine_fn) {
-            env.is_wine = true;
-            const char* wv = wine_fn();
-            if (wv) wine_ver = wv;
-        }
-    }
 
-    // Native architecture via IsWow64Process2 (available Win10 1709+) with GetNativeSystemInfo fallback.
-    bool arch_set = false;
-    HMODULE k32 = GetModuleHandleW(L"kernel32.dll");
-    if (k32) {
-        auto wow2 = reinterpret_cast<IsWow64Process2Fn>(
-            reinterpret_cast<void*>(GetProcAddress(k32, "IsWow64Process2")));
-        if (wow2) {
-            USHORT proc_m = 0, native_m = 0;
-            if (wow2(GetCurrentProcess(), &proc_m, &native_m)) {
-                if (native_m == IMAGE_FILE_MACHINE_ARM64) { env.arch = conflicts::HostArch::ARM64; arch_set = true; }
-                else if (native_m == IMAGE_FILE_MACHINE_AMD64) { env.arch = conflicts::HostArch::X64; arch_set = true; }
-                else if (native_m == IMAGE_FILE_MACHINE_I386) { env.arch = conflicts::HostArch::X86; arch_set = true; }
+        // Native architecture via IsWow64Process2 (available Win10 1709+) with GetNativeSystemInfo fallback.
+        bool arch_set = false;
+        HMODULE k32 = GetModuleHandleW(L"kernel32.dll");
+        if (k32) {
+            auto wow2 = reinterpret_cast<IsWow64Process2Fn>(
+                reinterpret_cast<void*>(GetProcAddress(k32, "IsWow64Process2")));
+            if (wow2) {
+                USHORT proc_m = 0, native_m = 0;
+                if (wow2(GetCurrentProcess(), &proc_m, &native_m)) {
+                    if (native_m == IMAGE_FILE_MACHINE_ARM64) { env.arch = conflicts::HostArch::ARM64; arch_set = true; }
+                    else if (native_m == IMAGE_FILE_MACHINE_AMD64) { env.arch = conflicts::HostArch::X64; arch_set = true; }
+                    else if (native_m == IMAGE_FILE_MACHINE_I386) { env.arch = conflicts::HostArch::X86; arch_set = true; }
+                }
             }
         }
-    }
-    if (!arch_set) {
-        SYSTEM_INFO si{};
-        GetNativeSystemInfo(&si);
-        switch (si.wProcessorArchitecture) {
-            case PROCESSOR_ARCHITECTURE_AMD64: env.arch = conflicts::HostArch::X64; break;
-            case PROCESSOR_ARCHITECTURE_ARM64: env.arch = conflicts::HostArch::ARM64; break;
-            case PROCESSOR_ARCHITECTURE_INTEL: env.arch = conflicts::HostArch::X86; break;
-            default: env.arch = conflicts::HostArch::Unknown; break;
+        if (!arch_set) {
+            SYSTEM_INFO si{};
+            GetNativeSystemInfo(&si);
+            switch (si.wProcessorArchitecture) {
+                case PROCESSOR_ARCHITECTURE_AMD64: env.arch = conflicts::HostArch::X64; break;
+                case PROCESSOR_ARCHITECTURE_ARM64: env.arch = conflicts::HostArch::ARM64; break;
+                case PROCESSOR_ARCHITECTURE_INTEL: env.arch = conflicts::HostArch::X86; break;
+                default: env.arch = conflicts::HostArch::Unknown; break;
+            }
         }
-    }
 
-    env.display_os = format_windows_label(env.major, env.minor, env.build,
-                                          env.is_server, env.is_wine, wine_ver);
+        env.display_os = format_windows_label(env.major, env.minor, env.build,
+                                              env.is_server, env.is_wine, wine_ver);
+    });
+    if (env.display_os.empty()) {
+        env.display_os = format_windows_label(env.major, env.minor, env.build,
+                                              env.is_server, env.is_wine, "");
+    }
     return env;
 }
 

@@ -1,4 +1,5 @@
 #include "downloader.h"
+#include "seh_guard.h"
 #include "../core/release_info.h"
 #include "../core/text_util.h"
 
@@ -525,52 +526,66 @@ bool compute_file_sha256(const std::wstring& file_path, std::string& out_hex, st
 
 AuthenticodeResult verify_authenticode_signature(const std::wstring& file_path) {
     AuthenticodeResult out;
-    using WinVerifyTrustFn = LONG(WINAPI*)(HWND, GUID*, LPVOID);
-    HMODULE mod = LoadLibraryW(L"wintrust.dll");
-    if (!mod) {
-        out.summary = "wintrust.dll unavailable";
+    DWORD attrs = file_path.empty() ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(file_path.c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+        out.summary = "File missing before Authenticode check";
         return out;
     }
-    auto fn = reinterpret_cast<WinVerifyTrustFn>(
-        reinterpret_cast<void*>(GetProcAddress(mod, "WinVerifyTrust")));
-    if (!fn) {
+
+    seh::FaultInfo fi;
+    bool ok = seh::run("verify_authenticode_signature", [&]() {
+        using WinVerifyTrustFn = LONG(WINAPI*)(HWND, GUID*, LPVOID);
+        HMODULE mod = LoadLibraryW(L"wintrust.dll");
+        if (!mod) {
+            out.summary = "wintrust.dll unavailable";
+            return;
+        }
+        auto fn = reinterpret_cast<WinVerifyTrustFn>(
+            reinterpret_cast<void*>(GetProcAddress(mod, "WinVerifyTrust")));
+        if (!fn) {
+            FreeLibrary(mod);
+            out.summary = "WinVerifyTrust entry point missing";
+            return;
+        }
+
+        WINTRUST_FILE_INFO file_info{};
+        file_info.cbStruct = sizeof(file_info);
+        file_info.pcwszFilePath = file_path.c_str();
+
+        GUID action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
+        WINTRUST_DATA wt{};
+        wt.cbStruct = sizeof(wt);
+        wt.dwUIChoice = WTD_UI_NONE;
+        wt.fdwRevocationChecks = WTD_REVOKE_NONE;
+        wt.dwUnionChoice = WTD_CHOICE_FILE;
+        wt.dwStateAction = WTD_STATEACTION_VERIFY;
+        wt.pFile = &file_info;
+
+        LONG st = fn(nullptr, &action, &wt);
+        out.trust_code = st;
+
+        wt.dwStateAction = WTD_STATEACTION_CLOSE;
+        fn(nullptr, &action, &wt);
         FreeLibrary(mod);
-        out.summary = "WinVerifyTrust entry point missing";
-        return out;
-    }
 
-    WINTRUST_FILE_INFO file_info{};
-    file_info.cbStruct = sizeof(file_info);
-    file_info.pcwszFilePath = file_path.c_str();
+        char hexbuf[32];
+        std::snprintf(hexbuf, sizeof(hexbuf), "0x%08lX", static_cast<unsigned long>(st));
 
-    GUID action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
-    WINTRUST_DATA wt{};
-    wt.cbStruct = sizeof(wt);
-    wt.dwUIChoice = WTD_UI_NONE;
-    wt.fdwRevocationChecks = WTD_REVOKE_NONE;
-    wt.dwUnionChoice = WTD_CHOICE_FILE;
-    wt.dwStateAction = WTD_STATEACTION_VERIFY;
-    wt.pFile = &file_info;
-
-    LONG st = fn(nullptr, &action, &wt);
-    out.trust_code = st;
-
-    wt.dwStateAction = WTD_STATEACTION_CLOSE;
-    fn(nullptr, &action, &wt);
-    FreeLibrary(mod);
-
-    char hexbuf[32];
-    std::snprintf(hexbuf, sizeof(hexbuf), "0x%08lX", static_cast<unsigned long>(st));
-
-    if (st == ERROR_SUCCESS) {
-        out.status = AuthenticodeStatus::ValidTrusted;
-        out.summary = "Valid trusted Authenticode signature";
-    } else if (st == static_cast<LONG>(TRUST_E_NOSIGNATURE)) {
-        out.status = AuthenticodeStatus::Unsigned;
-        out.summary = std::string("No Authenticode signature (") + hexbuf + ")";
-    } else {
-        out.status = AuthenticodeStatus::UntrustedOrInvalid;
-        out.summary = std::string("Signature check returned ") + hexbuf;
+        if (st == ERROR_SUCCESS) {
+            out.status = AuthenticodeStatus::ValidTrusted;
+            out.summary = "Valid trusted Authenticode signature";
+        } else if (st == static_cast<LONG>(TRUST_E_NOSIGNATURE)) {
+            out.status = AuthenticodeStatus::Unsigned;
+            out.summary = std::string("No Authenticode signature (") + hexbuf + ")";
+        } else {
+            out.status = AuthenticodeStatus::UntrustedOrInvalid;
+            out.summary = std::string("Signature check returned ") + hexbuf;
+        }
+    }, &fi);
+    if (!ok) {
+        out.status = AuthenticodeStatus::CheckUnavailable;
+        out.summary = "Authenticode check recovered from fault (" +
+                      std::string(seh::exception_code_name(fi.code)) + ")";
     }
     return out;
 }

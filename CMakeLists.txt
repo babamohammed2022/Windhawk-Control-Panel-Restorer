@@ -43,6 +43,7 @@ add_test(NAME core_unit_tests COMMAND tests_unit)
 # Windows-only native Win32 GUI application + mock CLI for E2E testing
 if(WIN32)
     add_executable(WindhawkControlPanelRestorer WIN32
+        src/win/seh_guard.cpp
         src/win/os_info.cpp
         src/win/process_runner.cpp
         src/win/windhawk_detect.cpp
@@ -88,11 +89,23 @@ if(WIN32)
     # Realistic mock of windhawk-cli.exe 2.0.0-beta.1 for isolated E2E testing
     add_executable(mock-windhawk-cli tests/mock_windhawk_cli.cpp)
     target_link_libraries(mock-windhawk-cli PRIVATE cpl_core)
-    target_compile_definitions(mock-windhawk-cli PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_compile_definitions(mock-windhawk-cli PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0603 WINVER=0x0603)
     if(MSVC)
         target_compile_options(mock-windhawk-cli PRIVATE /W4 /utf-8)
     elseif(MINGW)
         target_compile_options(mock-windhawk-cli PRIVATE -Wall -Wextra)
         target_link_options(mock-windhawk-cli PRIVATE -static -static-libgcc -static-libstdc++)
     endif()
+
+    # Windows frame-based SEH (non-VEH) anti-crash test runner
+    add_executable(tests_seh src/win/seh_guard.cpp tests/test_seh.cpp)
+    target_link_libraries(tests_seh PRIVATE user32)
+    target_compile_definitions(tests_seh PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0603 WINVER=0x0603)
+    if(MSVC)
+        target_compile_options(tests_seh PRIVATE /W4 /utf-8)
+    elseif(MINGW)
+        target_compile_options(tests_seh PRIVATE -Wall -Wextra)
+        target_link_options(tests_seh PRIVATE -static -static-libgcc -static-libstdc++)
+    endif()
+    add_test(NAME win_seh_tests COMMAND tests_seh)
 endif()
