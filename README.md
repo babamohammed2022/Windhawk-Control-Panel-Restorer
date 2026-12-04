@@ -35,13 +35,7 @@ The classic Performance Information and Tools applet runs inside Control Panel o
 
 ![Restored Performance Information and Tools applet](docs/screenshots/windows-real-applet.png)
 
-### 3. Region and Language (`intl.cpl`)
-
-The `win7-intl-control-panel-restorer` mod brings back the four-tab Windows 7 Region and Language dialog (`Formats`, `Location`, `Keyboards and Languages`, and `Administrative`). The image below comes from the mod's official Windows 10/11 page because that mod disables itself on Windows Server.
-
-![Restored Windows 7 Region and Language dialog](docs/screenshots/win7-intl-cpl.png)
-
-### 4. User Accounts (`usercpl`)
+### 3. User Accounts (`usercpl`)
 
 The `win7-user-account-page-restorer` mod restores the classic User Accounts page (`Change your password`, `Remove your password`, `Change your picture`, and the Aero user tile frame) directly inside Control Panel.
 

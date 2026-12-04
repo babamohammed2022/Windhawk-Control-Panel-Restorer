@@ -35,13 +35,7 @@ La classica pagina Prestazioni e strumenti si apre nel Pannello di controllo sui
 
 ![Applet Prestazioni e strumenti ripristinata](docs/screenshots/windows-real-applet.png)
 
-### 3. Paese e lingua (`intl.cpl`)
-
-La mod `win7-intl-control-panel-restorer` ripristina la finestra classica di Windows 7 con le quattro schede (`Formati`, `Posizione`, `Tastiere e lingue` e `Amministrazione`). L'immagine proviene dalla pagina ufficiale della mod su Windows 10/11, poiché su Windows Server la mod si disattiva per scelta progettuale.
-
-![Finestra Paese e lingua di Windows 7 ripristinata](docs/screenshots/win7-intl-cpl.png)
-
-### 4. Account utente (`usercpl`)
+### 3. Account utente (`usercpl`)
 
 La mod `win7-user-account-page-restorer` riporta la pagina classica Account utente (`Change your password`, `Remove your password`, `Change your picture` e la cornice Aero dell'avatar) direttamente nel Pannello di controllo.
 
