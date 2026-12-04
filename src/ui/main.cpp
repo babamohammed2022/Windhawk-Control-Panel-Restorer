@@ -44,6 +44,7 @@ cpl::ui::AppStartupOptions parse_startup_args() {
 }
 
 void enable_per_monitor_dpi_fallback() {
+    // 1. Windows 10 1703+ (Per-Monitor V2)
     using SetDpiCtxFn = BOOL(WINAPI*)(HANDLE);
     HMODULE u32 = GetModuleHandleW(L"user32.dll");
     if (u32) {
@@ -54,6 +55,22 @@ void enable_per_monitor_dpi_fallback() {
             if (fn(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4)))) return;
         }
     }
+    // 2. Windows 8.1+ (Per-Monitor DPI via shcore.dll, dynamically loaded so Win7 never fails)
+    using SetProcessDpiAwarenessFn = HRESULT(WINAPI*)(int);
+    HMODULE shcore = LoadLibraryW(L"shcore.dll");
+    if (shcore) {
+        auto fn = reinterpret_cast<SetProcessDpiAwarenessFn>(
+            reinterpret_cast<void*>(GetProcAddress(shcore, "SetProcessDpiAwareness")));
+        bool done = false;
+        if (fn) {
+            // PROCESS_PER_MONITOR_DPI_AWARE == 2 (E_ACCESSDENIED means manifest already set it)
+            HRESULT hr = fn(2);
+            done = SUCCEEDED(hr) || hr == E_ACCESSDENIED;
+        }
+        FreeLibrary(shcore);
+        if (done) return;
+    }
+    // 3. Windows Vista / 7 fallback (System DPI aware)
     SetProcessDPIAware();
 }
 

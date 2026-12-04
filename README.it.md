@@ -98,8 +98,9 @@ Le tre mod opzionali elencate di seguito sono escluse dai preset automatici, cos
 
 ## Requisiti
 
-- L'applicazione richiede **Windows 10 o Windows 11 a 64-bit**. L'eseguibile precompilato è destinato all'architettura `x64` e utilizza esclusivamente DLL integrate di Windows, inclusa `gdiplus.dll`.
-- Per gestire le mod è necessario **Windhawk `2.0.0-beta.1` o successivo**. Se non è già presente, il programma offre una procedura guidata per scaricare e installare la release ufficiale.
+- La gestione automatica delle mod richiede **Windows 10 o Windows 11 a 64-bit**. L'eseguibile precompilato è destinato all'architettura `x64`, è compilato con baseline API di Windows 8.1 (`_WIN32_WINNT=0x0603`), collega staticamente il runtime e utilizza esclusivamente DLL integrate di Windows, inclusa `gdiplus.dll`.
+- Per installare e gestire automaticamente le mod è necessario **Windhawk `2.0.0-beta.1` o successivo**. Se non è già presente su Windows 10 o 11, il programma offre una procedura guidata per scaricare e installare la release ufficiale.
+- Su **Windows 8.1 a 64-bit** (e Windows Server 2012 R2), l'eseguibile si avvia in sicurezza in **modalità compatibilità (sola consultazione)** senza andare in crash e disattiva l'installer automatico di Windhawk 2.0 (poiché Windhawk 2.0 ha rimosso il supporto a Windows 7/8/8.1). In questa modalità è possibile consultare il catalogo, aprire le applet di sistema esistenti, esportare script per PC Windows 10/11 o aprire le pagine ufficiali delle mod da gestire manualmente con Windhawk `1.7.3`.
 
 ---
 
@@ -150,7 +151,7 @@ Lo script genera `out-mingw/WindhawkControlPanelRestorer.exe` linkato staticamen
 
 ### Test unitari (Linux e Windows)
 
-La libreria core multipiattaforma include 251 asserzioni di test eseguibili sia su Linux sia su Windows:
+La libreria core multipiattaforma include 282 asserzioni di test eseguibili sia su Linux sia su Windows:
 
 ```bash
 ./out-mingw/tests_unit_linux      # Esegue la suite unitaria nativa su Linux
@@ -188,7 +189,7 @@ La tabella seguente distingue ciò che è già stato verificato da ciò che rich
 |---|---|---|
 | Contratto `windhawk-cli.exe` (`2.0.0-beta.1`) e 18 sorgenti `.wh.cpp` | **Verificato su sorgenti ufficiali** | Le note complete di verifica sono raccolte in [`docs/CLI_VERIFICATION.md`](docs/CLI_VERIFICATION.md). |
 | Cross-compilazione MinGW-w64 x64 con runtime statico e `gdiplus.dll` | **Verificato** | La compilazione termina senza alcun warning con GCC 14 (modello thread `win32`). |
-| Test unitari core (251 asserzioni) | **Verificato** | Tutte le 251 asserzioni risultano superate su Linux nativo e in Wine 10.0 (`tests_unit.exe`). |
+| Test unitari core (282 asserzioni) | **Verificato** | Tutte le 282 asserzioni risultano superate su Linux nativo e in Wine 10.0 (`tests_unit.exe`), inclusi i controlli per Windows 8.1/8/7/Server 2012 R2. |
 | Rendering GDI+ delle icone, filtro `Opzionali (3)`, cambio lingua IT/EN, preset, dialoghi e log mock | **Verificato in Wine 10.0 + Xvfb** | Tutti gli screenshot prodotti dalla suite E2E sono stati ispezionati visivamente. |
 | Download di Windhawk `2.0.0-beta.1`, verifica SHA-256 e Authenticode, `/S /PORTABLE` e `/S /STANDARD`, ciclo CLI completo | **Verificato su Windows reale** | Questi flussi sono stati provati su Windows Server 2025 (`10.0.26100` x64, Administrator) con la precedente build `v2b`. |
 | Installazione dal vivo di `performance-info-tools-restorer` e apertura dell'applet ripristinata | **Verificato su Windows reale** | Windhawk ha scaricato `PerfCenterCPL.dll` e aperto l'applet classica senza riavviare (`docs/screenshots/windows-real-applet.png`). |

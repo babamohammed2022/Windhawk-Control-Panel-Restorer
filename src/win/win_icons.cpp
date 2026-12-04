@@ -47,14 +47,20 @@ using Gdiplus::WrapModeTileFlipXY;
 // ScopedGdiPlus lifecycle
 // ──────────────────────────────────────────────────────────────────────────────
 
+namespace {
+bool g_gdip_ready = false;
+} // namespace
+
 ScopedGdiPlus::ScopedGdiPlus() {
     Gdiplus::GdiplusStartupInput input;
     input.GdiplusVersion = 1;
     ok_ = (Gdiplus::GdiplusStartup(&token_, &input, nullptr) == Gdiplus::Ok);
+    if (ok_) g_gdip_ready = true;
 }
 
 ScopedGdiPlus::~ScopedGdiPlus() {
     if (ok_) {
+        g_gdip_ready = false;
         Gdiplus::GdiplusShutdown(token_);
         ok_ = false;
         token_ = 0;
@@ -1390,7 +1396,9 @@ std::unique_ptr<Bitmap> hicon_to_argb_bitmap(HICON hicon) {
     std::unique_ptr<Bitmap> result;
     if (ii.hbmColor) {
         BITMAP bm{};
-        if (GetObjectW(ii.hbmColor, sizeof(bm), &bm) && bm.bmWidth > 0 && bm.bmHeight > 0) {
+        if (GetObjectW(ii.hbmColor, sizeof(bm), &bm) &&
+            bm.bmWidth > 0 && bm.bmWidth <= 1024 &&
+            bm.bmHeight != 0 && std::abs(bm.bmHeight) <= 1024) {
             const int w = bm.bmWidth;
             const int h = std::abs(bm.bmHeight);
 
@@ -1404,14 +1412,14 @@ std::unique_ptr<Bitmap> hicon_to_argb_bitmap(HICON hicon) {
 
             std::vector<uint8_t> col(static_cast<size_t>(w) * h * 4, 0);
             HDC screen = GetDC(nullptr);
-            int got = GetDIBits(screen, ii.hbmColor, 0, static_cast<UINT>(h), col.data(), &bi, DIB_RGB_COLORS);
+            int got = screen ? GetDIBits(screen, ii.hbmColor, 0, static_cast<UINT>(h), col.data(), &bi, DIB_RGB_COLORS) : 0;
 
             bool any_alpha = false;
             for (size_t i = 3; i < col.size(); i += 4) {
                 if (col[i] != 0) { any_alpha = true; break; }
             }
 
-            if (got > 0 && !any_alpha && ii.hbmMask) {
+            if (screen && got > 0 && !any_alpha && ii.hbmMask) {
                 std::vector<uint8_t> msk(static_cast<size_t>(w) * h * 4, 0);
                 if (GetDIBits(screen, ii.hbmMask, 0, static_cast<UINT>(h), msk.data(), &bi, DIB_RGB_COLORS) > 0) {
                     for (size_t p = 0; p < static_cast<size_t>(w) * h; ++p) {
@@ -1424,7 +1432,7 @@ std::unique_ptr<Bitmap> hicon_to_argb_bitmap(HICON hicon) {
                     any_alpha = true;
                 }
             }
-            ReleaseDC(nullptr, screen);
+            if (screen) ReleaseDC(nullptr, screen);
 
             bool any_visible = false;
             for (size_t i = 3; i < col.size(); i += 4) {
@@ -1578,6 +1586,7 @@ ModIconIndex icon_index_for_mod(const std::string& mod_id) {
 }
 
 GdipIcon create_real_control_panel_icon(HINSTANCE /*hinst*/, int /*resource_id*/, int size_px, bool is_wine) {
+    if (!g_gdip_ready) return {};
     size_px = std::clamp(size_px, 12, 256);
     if (auto real_bmp = load_real_cpl_bitmap(size_px, is_wine)) {
         return bitmap_pargb_to_gdip_icon(*real_bmp);
@@ -1595,6 +1604,7 @@ HICON load_real_control_panel_icon(HINSTANCE hinst, int resource_id, int size_px
 
 GdipIcon create_mod_applet_icon(HINSTANCE /*hinst*/, int /*app_icon_res_id*/,
                                 const std::string& mod_id, int size_px, bool is_wine) {
+    if (!g_gdip_ready) return {};
     size_px = std::clamp(size_px, 12, 256);
 
     // Keep the genuine real Windows Control Panel icon (high-res 256px bicubic-resampled
@@ -1627,6 +1637,7 @@ GdipIcon create_mod_applet_icon(HINSTANCE /*hinst*/, int /*app_icon_res_id*/,
 }
 
 GdipIcon create_glyph_icon(ModIconIndex idx, int size_px) {
+    if (!g_gdip_ready) return {};
     auto bmp = render_glyph_bitmap(idx, size_px);
     if (!bmp) return {};
     return bitmap_pargb_to_gdip_icon(*bmp);
@@ -1687,7 +1698,20 @@ void gdip_fill_round_rect(HDC hdc, const RECT& r, float radius,
                           COLORREF border_rgb, BYTE border_alpha, float border_w) {
     const float w = static_cast<float>(r.right - r.left);
     const float h = static_cast<float>(r.bottom - r.top);
-    if (w <= 1.0f || h <= 1.0f) return;
+    if (!hdc || w <= 1.0f || h <= 1.0f) return;
+    if (!g_gdip_ready) {
+        if (fill_alpha > 0) {
+            HBRUSH b = CreateSolidBrush(fill_rgb);
+            FillRect(hdc, &r, b);
+            DeleteObject(b);
+        }
+        if (border_alpha > 0) {
+            HBRUSH b = CreateSolidBrush(border_rgb);
+            FrameRect(hdc, &r, b);
+            DeleteObject(b);
+        }
+        return;
+    }
 
     Graphics g(hdc);
     setup_hq(g);
@@ -1714,7 +1738,11 @@ void gdip_fill_round_gradient(HDC hdc, const RECT& r, float radius,
                               bool aero_glass_gloss) {
     const float w = static_cast<float>(r.right - r.left);
     const float h = static_cast<float>(r.bottom - r.top);
-    if (w <= 1.0f || h <= 1.0f) return;
+    if (!hdc || w <= 1.0f || h <= 1.0f) return;
+    if (!g_gdip_ready) {
+        gdip_fill_round_rect(hdc, r, radius, top_rgb, 255, border_rgb, border_alpha, border_w);
+        return;
+    }
 
     Graphics g(hdc);
     setup_hq(g);
@@ -1755,6 +1783,7 @@ void gdip_fill_round_gradient(HDC hdc, const RECT& r, float radius,
 }
 
 void gdip_draw_checkbox(HDC hdc, const RECT& r, bool checked, bool hover, bool disabled) {
+    if (!hdc || !g_gdip_ready) return;
     const float x = static_cast<float>(r.left) + 0.5f;
     const float y = static_cast<float>(r.top) + 0.5f;
     const float w = std::max(10.0f, static_cast<float>(r.right - r.left) - 1.0f);
@@ -1821,6 +1850,7 @@ void gdip_draw_checkbox(HDC hdc, const RECT& r, bool checked, bool hover, bool d
 
 void gdip_draw_step_orb(HDC hdc, int cx, int cy, int diameter, bool done, bool active,
                         const wchar_t* num_label, HFONT num_font) {
+    if (!hdc || !g_gdip_ready) return;
     float r = static_cast<float>(diameter) * 0.5f - 0.6f;
     float fcx = static_cast<float>(cx);
     float fcy = static_cast<float>(cy);
@@ -1868,6 +1898,7 @@ void gdip_draw_step_orb(HDC hdc, int cx, int cy, int diameter, bool done, bool a
 }
 
 void gdip_draw_header_aero_sheen(HDC hdc, const RECT& hdr) {
+    if (!hdc || !g_gdip_ready) return;
     const float w = static_cast<float>(hdr.right - hdr.left);
     const float h = static_cast<float>(hdr.bottom - hdr.top);
     if (w <= 4.0f || h <= 4.0f) return;
@@ -1912,6 +1943,7 @@ void gdip_draw_header_aero_sheen(HDC hdc, const RECT& hdr) {
 }
 
 void gdip_draw_chevron_right(HDC hdc, int cx, int cy, int size, COLORREF rgb) {
+    if (!hdc || !g_gdip_ready) return;
     Graphics g(hdc);
     setup_hq(g);
     float s = static_cast<float>(size) * 0.5f;

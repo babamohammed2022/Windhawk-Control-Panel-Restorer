@@ -44,7 +44,8 @@ echo "==> Compiling Win32 resources (app.rc -> app.res)..."
 
 COMMON_FLAGS=(
     -std=c++17 -O2 -Wall -Wextra
-    -DUNICODE -D_UNICODE -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+    -DUNICODE -D_UNICODE -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+    -D_WIN32_WINNT=0x0603 -DWINVER=0x0603
     -I "${ROOT_DIR}/src" -I "${ROOT_DIR}/res"
 )
 

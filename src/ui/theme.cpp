@@ -13,6 +13,7 @@ bool font_exists(const wchar_t* face) {
     lf.lfCharSet = DEFAULT_CHARSET;
     wcsncpy(lf.lfFaceName, face, LF_FACESIZE - 1);
     HDC hdc = GetDC(nullptr);
+    if (!hdc) return false;
     auto cb = [](const LOGFONTW*, const TEXTMETRICW*, DWORD, LPARAM lp) -> int {
         reinterpret_cast<Probe*>(lp)->found = true;
         return 0;
@@ -58,6 +59,7 @@ HFONT make_font(const wchar_t* face, float pt, int weight, UINT dpi) {
 } // namespace
 
 UINT get_window_dpi_safe(HWND hwnd) {
+    // 1. Windows 10 1607+ (GetDpiForWindow)
     using GetDpiForWindowFn = UINT(WINAPI*)(HWND);
     HMODULE u32 = GetModuleHandleW(L"user32.dll");
     if (u32 && hwnd) {
@@ -68,6 +70,32 @@ UINT get_window_dpi_safe(HWND hwnd) {
             if (d >= 72 && d <= 480) return d;
         }
     }
+    // 2. Windows 8.1+ (GetDpiForMonitor via shcore.dll, dynamically loaded)
+    if (hwnd) {
+        using GetDpiForMonitorFn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+        HMODULE shcore = GetModuleHandleW(L"shcore.dll");
+        bool owned = false;
+        if (!shcore) {
+            shcore = LoadLibraryW(L"shcore.dll");
+            owned = (shcore != nullptr);
+        }
+        UINT mon_dpi = 0;
+        if (shcore) {
+            auto fn = reinterpret_cast<GetDpiForMonitorFn>(
+                reinterpret_cast<void*>(GetProcAddress(shcore, "GetDpiForMonitor")));
+            if (fn) {
+                HMONITOR hmon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                UINT dx = 0, dy = 0;
+                // MDT_EFFECTIVE_DPI == 0
+                if (hmon && SUCCEEDED(fn(hmon, 0, &dx, &dy)) && dx >= 72 && dx <= 480) {
+                    mon_dpi = dx;
+                }
+            }
+            if (owned) FreeLibrary(shcore);
+        }
+        if (mon_dpi != 0) return mon_dpi;
+    }
+    // 3. Universal Win32 fallback (Vista / 7 / Wine / pre-window init)
     HDC hdc = GetDC(hwnd);
     UINT d = hdc ? static_cast<UINT>(GetDeviceCaps(hdc, LOGPIXELSX)) : 96;
     if (hdc) ReleaseDC(hwnd, hdc);

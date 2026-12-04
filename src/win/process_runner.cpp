@@ -255,6 +255,11 @@ bool launch_control_panel_route(HWND owner, const std::string& route_cmd) {
                                      nullptr, SW_SHOWNORMAL);
         return reinterpret_cast<INT_PTR>(hi) > 32;
     }
+    if (text::iequals_ascii(route_cmd, "UserAccountControlSettings.exe")) {
+        HINSTANCE hi = ShellExecuteW(owner, L"open", L"UserAccountControlSettings.exe",
+                                     nullptr, nullptr, SW_SHOWNORMAL);
+        return reinterpret_cast<INT_PTR>(hi) > 32;
+    }
     return false;
 }
 

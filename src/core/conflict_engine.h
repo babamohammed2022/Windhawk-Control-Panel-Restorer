@@ -29,10 +29,14 @@ struct HostEnvironment {
     HostArch arch = HostArch::X64;
     std::string display_os; // e.g. "Windows 11 (build 26100)"
 
+    bool is_win81() const { return major == 6 && minor == 3; }
     bool is_win10_or_newer() const { return major >= 10 && build >= 10240; }
     bool is_win11() const { return major >= 10 && build >= 22000; }
     bool is_win11_23h2_or_newer() const { return major >= 10 && build >= 22631; }
     bool is_64bit() const { return arch == HostArch::X64 || arch == HostArch::ARM64; }
+
+    // Compact sidebar OS label accurate for Windows 7 / 8 / 8.1 / 10 / 11 and Server editions.
+    std::string short_os_label() const;
 };
 
 enum class Severity {

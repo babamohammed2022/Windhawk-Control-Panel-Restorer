@@ -98,8 +98,9 @@ The three optional mods listed below are excluded from automatic presets so that
 
 ## Requirements
 
-- This application requires **Windows 10 or Windows 11 (64-bit)**. The prebuilt executable targets `x64` and links exclusively to standard built-in Windows DLLs, including `gdiplus.dll`.
-- Managing mods requires **Windhawk version `2.0.0-beta.1` or newer**. If it is not already installed, the application provides a guided dialog to download and install the official release.
+- Full automated mod management requires **Windows 10 or Windows 11 (64-bit)**. The prebuilt executable targets `x64`, compiles against the Windows 8.1 SDK baseline (`_WIN32_WINNT=0x0603`), uses a statically linked runtime, and imports exclusively standard built-in Windows DLLs, including `gdiplus.dll`.
+- Automated installation and removal require **Windhawk version `2.0.0-beta.1` or newer**. If it is not already installed on Windows 10 or 11, the application provides a guided dialog to download and install the official release.
+- On **Windows 8.1 (64-bit)** (as well as Windows Server 2012 R2), the executable starts safely in **compatibility browsing mode** without crashing and disables the Windhawk 2.0 auto-installer (since Windhawk 2.0 dropped Windows 7/8/8.1 support). From there, users can inspect the catalog, launch existing system applets, export scripts for Windows 10/11 machines, or open official Windhawk mod pages for manual use with Windhawk `1.7.3`.
 
 ---
 
@@ -150,7 +151,7 @@ This script produces a statically linked `out-mingw/WindhawkControlPanelRestorer
 
 ### Core Unit Tests (Linux and Windows)
 
-The platform-independent core library includes 251 unit test assertions that can be executed on both Linux and Windows:
+The platform-independent core library includes 282 unit test assertions that can be executed on both Linux and Windows:
 
 ```bash
 ./out-mingw/tests_unit_linux      # Runs the native Linux unit test suite
@@ -188,7 +189,7 @@ The table below distinguishes components that have already been verified from th
 |---|---|---|
 | `windhawk-cli.exe` (`2.0.0-beta.1`) contract and 18 `.wh.cpp` sources | **Verified against official sources** | Full verification notes are recorded in [`docs/CLI_VERIFICATION.md`](docs/CLI_VERIFICATION.md). |
 | MinGW-w64 x64 cross-compilation with static runtime and `gdiplus.dll` | **Verified** | The build completes with zero warnings under GCC 14 (`win32` threading model). |
-| Core unit tests (251 assertions) | **Verified** | All 251 assertions pass on native Linux and inside Wine 10.0 (`tests_unit.exe`). |
+| Core unit tests (282 assertions) | **Verified** | All 282 assertions pass on native Linux and inside Wine 10.0 (`tests_unit.exe`), including Windows 8.1/8/7/Server 2012 R2 checks. |
 | GDI+ icon rendering, `Optional (3)` filter, IT/EN switching, presets, dialogs, and live mock log | **Verified in Wine 10.0 + Xvfb** | All generated screenshots have been visually inspected after running the E2E suite. |
 | Windhawk `2.0.0-beta.1` download, SHA-256, Authenticode, `/S /PORTABLE` and `/S /STANDARD`, and full CLI lifecycle | **Verified on real Windows** | These flows were tested on Windows Server 2025 (`10.0.26100` x64, Administrator) using the prior `v2b` build. |
 | Live installation of `performance-info-tools-restorer` and opening the restored applet | **Verified on real Windows** | Windhawk downloaded `PerfCenterCPL.dll` and opened the classic applet without restarting (`docs/screenshots/windows-real-applet.png`). |

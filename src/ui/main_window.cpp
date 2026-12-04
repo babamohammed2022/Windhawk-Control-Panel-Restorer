@@ -15,6 +15,10 @@
 #include <cstdio>
 #include <sstream>
 
+#ifndef WM_DPICHANGED
+#define WM_DPICHANGED 0x02E0
+#endif
+
 namespace cpl::ui {
 
 namespace {
@@ -1141,19 +1145,7 @@ void MainWindow::paint_chrome(HDC hdc, int cw, int ch) {
             SetBkMode(hdc, TRANSPARENT);
             HGDIOBJ of = SelectObject(hdc, th_.font_ui_sm_bold);
             SetTextColor(hdc, th_.side_heading);
-            std::string os_short = host_.display_os;
-            if (host_.build > 0) {
-                if (host_.is_server) {
-                    const char* srv = host_.build >= 26100 ? "Win Server 2025"
-                                    : host_.build >= 20348 ? "Win Server 2022"
-                                    : host_.build >= 17763 ? "Win Server 2019"
-                                                           : "Win Server 2016";
-                    os_short = std::string(srv) + " · " + std::to_string(host_.build);
-                } else {
-                    os_short = (host_.build >= 22000 ? "Windows 11" : "Windows 10") +
-                               std::string(" · build ") + std::to_string(host_.build);
-                }
-            }
+            std::string os_short = host_.short_os_label();
             RECT r1 = {rc_side_info_.left + th_.sx(8), rc_side_info_.top + th_.sx(7),
                        rc_side_info_.right - th_.sx(6), rc_side_info_.top + th_.sx(24)};
             DrawTextW(hdc, text::utf8_to_wide(os_short).c_str(), -1, &r1,
@@ -1201,6 +1193,31 @@ void MainWindow::paint_chrome(HDC hdc, int cw, int ch) {
                                    "features installed (15 applets + 3 optional).");
             }
             if (!last_mod_list_err_.empty()) detail = last_mod_list_err_;
+        } else if (!host_.is_win10_or_newer()) {
+            bg = th_.status_info_bg; rim = th_.status_info_rim; bar = th_.status_info_bar; fg = th_.status_info_fg;
+            std::string os_tag = host_.is_win81()
+                ? (host_.is_server ? "Windows Server 2012 R2" : "Windows 8.1")
+                : host_.short_os_label();
+            if (install_.status == cli::InstallStatus::LegacyV1) {
+                std::string ver = install_.version.valid
+                    ? ("v" + std::to_string(install_.version.major) + "." +
+                       std::to_string(install_.version.minor) + "." +
+                       std::to_string(install_.version.patch))
+                    : "1.x";
+                headline = tr(lang_,
+                    ("Modalità compatibilità (" + os_tag + ") — Windhawk " + ver + " rilevato").c_str(),
+                    ("Compatibility mode (" + os_tag + ") — Windhawk " + ver + " detected").c_str());
+                detail = tr(lang_,
+                    "Windhawk 2.0 CLI richiede Windows 10+. Non aggiornare a 2.0: apri le pagine delle mod e installale da Windhawk 1.x.",
+                    "Windhawk 2.0 CLI requires Windows 10+. Keep Windhawk 1.x and install compatible mods manually from its UI.");
+            } else {
+                headline = tr(lang_,
+                    ("Modalità compatibilità (" + os_tag + ") — consultazione sicura").c_str(),
+                    ("Compatibility mode (" + os_tag + ") — safe browsing mode").c_str());
+                detail = tr(lang_,
+                    "Windhawk 2.0 CLI richiede Windows 10+ (64-bit). Su questo sistema usa Windhawk 1.7.3 (UI) dalle release ufficiali.",
+                    "Windhawk 2.0 CLI requires 64-bit Windows 10+. On this OS, use Windhawk 1.7.3 (UI) from official GitHub releases.");
+            }
         } else if (install_.status == cli::InstallStatus::LegacyV1) {
             headline = tr(lang_, "Passo 1: aggiorna Windhawk da 1.x a 2.0 (pre-release)",
                                  "Step 1: Upgrade Windhawk from 1.x to 2.0 (pre-release)");
@@ -1555,7 +1572,9 @@ LRESULT MainWindow::wnd_proc(UINT msg, WPARAM wp, LPARAM lp) {
         }
 
         case WM_DPICHANGED: {
-            th_.rebuild(HIWORD(wp), win::is_high_contrast_enabled());
+            UINT new_dpi = HIWORD(wp);
+            if (new_dpi < 72 || new_dpi > 480) new_dpi = get_window_dpi_safe(hwnd_);
+            th_.rebuild(new_dpi, win::is_high_contrast_enabled());
             apply_fonts_and_icons();
             if (auto* s = reinterpret_cast<RECT*>(lp)) {
                 SetWindowPos(hwnd_, nullptr, s->left, s->top,
@@ -1991,6 +2010,15 @@ void MainWindow::update_banner_controls() {
             ShowWindow(hBtnBannerPrimary_, SW_HIDE);
         }
         ShowWindow(hBtnBannerSecondary_, SW_HIDE); // kept tidy in sidebar "Scegli cartella..."
+    } else if (!host_.is_win10_or_newer()) {
+        icon_banner_ = win::create_glyph_icon(win::ICON_STATUS_WARN, th_.sx(24));
+        SetWindowTextW(hBtnBannerPrimary_, text::utf8_to_wide(
+            tr(lang_, "Release Windhawk...", "Windhawk releases...")).c_str());
+        ShowWindow(hBtnBannerPrimary_, SW_SHOW);
+        EnableWindow(hBtnBannerPrimary_, !busy_);
+        SetWindowTextW(hBtnBannerSecondary_, text::utf8_to_wide(tr(lang_, "Sfoglia...", "Browse...")).c_str());
+        ShowWindow(hBtnBannerSecondary_, SW_SHOW);
+        EnableWindow(hBtnBannerSecondary_, !busy_);
     } else if (install_.status == cli::InstallStatus::IncompleteNoIni ||
                install_.status == cli::InstallStatus::IncompleteNoCore) {
         icon_banner_ = win::create_glyph_icon(win::ICON_STATUS_ERR, th_.sx(24));
@@ -2381,18 +2409,39 @@ void MainWindow::on_apply_mods(const std::vector<std::string>& ids) {
     if (ids.empty()) return;
 
     if (!install_.can_run_cli()) {
-        int ans = MessageBoxW(hwnd_,
-            text::utf8_to_wide(tr(lang_,
-                "Prima di installare le funzioni serve Windhawk 2.0 (pre-release).\n\n"
-                "• Premi SÌ per scaricare e installare Windhawk 2.0 dalla fonte ufficiale.\n"
-                "• Premi NO per vedere comunque i comandi ed esportare uno script.",
-                "Windhawk 2.0 (pre-release) is required before installing features.\n\n"
-                "• Click YES to download and install Windhawk 2.0 from the official source.\n"
-                "• Click NO to preview commands anyway and export a script.")).c_str(),
-            text::utf8_to_wide(tr(lang_, "Serve Windhawk 2.0", "Windhawk 2.0 needed")).c_str(),
-            MB_YESNOCANCEL | MB_ICONINFORMATION);
-        if (ans == IDYES) { on_install_windhawk(); return; }
-        if (ans != IDNO) return;
+        if (!host_.is_win10_or_newer()) {
+            const auto* first_mod = catalog::find_mod(ids.front());
+            int ans = MessageBoxW(hwnd_,
+                text::utf8_to_wide(tr(lang_,
+                    "L'installazione automatica richiede Windhawk 2.0 (windhawk-cli.exe), che supporta solo Windows 10 e Windows 11 a 64-bit.\n\n"
+                    "Su questo sistema (es. Windows 8.1) puoi installare manualmente le mod compatibili usando Windhawk 1.7.3:\n"
+                    "• Premi SÌ per aprire nel browser la pagina ufficiale della mod selezionata.\n"
+                    "• Premi NO per vedere comunque l'anteprima comandi ed esportare uno script per un PC Windows 10/11.",
+                    "Automated installation requires Windhawk 2.0 (windhawk-cli.exe), which only supports 64-bit Windows 10 and Windows 11.\n\n"
+                    "On this OS (such as Windows 8.1), you can install compatible mods manually using Windhawk 1.7.3:\n"
+                    "• Click YES to open the selected mod's official Windhawk page in your browser.\n"
+                    "• Click NO to preview commands and export a script for a Windows 10/11 PC.")).c_str(),
+                text::utf8_to_wide(tr(lang_, "Modalità compatibilità OS", "OS compatibility mode")).c_str(),
+                MB_YESNOCANCEL | MB_ICONINFORMATION);
+            if (ans == IDYES) {
+                win::open_url_safe(hwnd_, first_mod ? first_mod->url : std::string(release::kOfficialReleasesPage));
+                return;
+            }
+            if (ans != IDNO) return;
+        } else {
+            int ans = MessageBoxW(hwnd_,
+                text::utf8_to_wide(tr(lang_,
+                    "Prima di installare le funzioni serve Windhawk 2.0 (pre-release).\n\n"
+                    "• Premi SÌ per scaricare e installare Windhawk 2.0 dalla fonte ufficiale.\n"
+                    "• Premi NO per vedere comunque i comandi ed esportare uno script.",
+                    "Windhawk 2.0 (pre-release) is required before installing features.\n\n"
+                    "• Click YES to download and install Windhawk 2.0 from the official source.\n"
+                    "• Click NO to preview commands anyway and export a script.")).c_str(),
+                text::utf8_to_wide(tr(lang_, "Serve Windhawk 2.0", "Windhawk 2.0 needed")).c_str(),
+                MB_YESNOCANCEL | MB_ICONINFORMATION);
+            if (ans == IDYES) { on_install_windhawk(); return; }
+            if (ans != IDNO) return;
+        }
     }
 
     std::set<std::string> target_set(ids.begin(), ids.end());
@@ -2522,6 +2571,22 @@ void MainWindow::on_remove_focused() {
 
 void MainWindow::on_install_windhawk() {
     using i18n::tr;
+    if (!host_.is_win10_or_newer()) {
+        int ans = MessageBoxW(hwnd_,
+            text::utf8_to_wide(tr(lang_,
+                "Windhawk 2.0 ha rimosso il supporto a Windows 7, 8 e 8.1 e richiede Windows 10 o 11 a 64-bit.\n\n"
+                "Per evitare di danneggiare o fallire l'installazione su questo sistema, l'installer automatico di Windhawk 2.0 è disattivato.\n"
+                "Vuoi aprire la pagina ufficiale delle release GitHub di Windhawk (dove puoi scaricare Windhawk 1.7.3 per Windows 7/8/8.1)?",
+                "Windhawk 2.0 dropped support for Windows 7, 8, and 8.1 and requires 64-bit Windows 10 or 11.\n\n"
+                "To avoid a broken installation on this OS, the automated Windhawk 2.0 installer is disabled.\n"
+                "Do you want to open Windhawk's official GitHub Releases page (where Windhawk 1.7.3 for Windows 7/8/8.1 is available)?")).c_str(),
+            text::utf8_to_wide(tr(lang_, "Windhawk 2.0 richiede Windows 10+", "Windhawk 2.0 requires Windows 10+")).c_str(),
+            MB_YESNO | MB_ICONWARNING);
+        if (ans == IDYES) {
+            win::open_url_safe(hwnd_, release::kOfficialReleasesPage);
+        }
+        return;
+    }
     auto on_pin  = release::pinned_windhawk_2_0_beta1(false);
     auto off_pin = release::pinned_windhawk_2_0_beta1(true);
     auto check_live = [&](bool prefer_offline, release::WindhawkReleaseAsset& out, std::string& msg) -> bool {

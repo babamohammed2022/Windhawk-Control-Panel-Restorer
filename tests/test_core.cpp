@@ -281,6 +281,55 @@ void test_conflict_engine() {
         *cpl::catalog::find_mod("win7-uac-recreation"), rep4, inst, cpl::i18n::Lang::IT, uac_sev);
     EXPECT(uac_sev == cpl::conflicts::Severity::Warning);
     EXPECT(uac_badge.find("consent.exe") != std::string::npos);
+
+    // 5. Windows 8.1 / Server 2012 R2 / Windows 8 / Windows 7 compatibility checks & short labels
+    cpl::conflicts::HostEnvironment host_w81;
+    host_w81.major = 6; host_w81.minor = 3; host_w81.build = 9600;
+    host_w81.arch = cpl::conflicts::HostArch::X64;
+    EXPECT(host_w81.is_win81());
+    EXPECT(!host_w81.is_win10_or_newer());
+    EXPECT(!host_w81.is_win11());
+    EXPECT(!host_w81.is_win11_23h2_or_newer());
+    EXPECT(host_w81.short_os_label() == "Windows 8.1 · build 9600");
+
+    cpl::conflicts::HostEnvironment host_srv2012r2 = host_w81;
+    host_srv2012r2.is_server = true;
+    EXPECT(host_srv2012r2.short_os_label() == "Win Server 2012 R2 · 9600");
+
+    cpl::conflicts::HostEnvironment host_w8;
+    host_w8.major = 6; host_w8.minor = 2; host_w8.build = 9200;
+    EXPECT(host_w8.short_os_label() == "Windows 8 · build 9200");
+
+    cpl::conflicts::HostEnvironment host_w7;
+    host_w7.major = 6; host_w7.minor = 1; host_w7.build = 7601;
+    EXPECT(host_w7.short_os_label() == "Windows 7 · build 7601");
+
+    auto rep_w81 = cpl::conflicts::analyze_selection(
+        {"performance-info-tools-restorer", "win7-legacy-applet-restorer", "win7-network-flyout-recreation"},
+        inst, host_w81, cpl::i18n::Lang::IT);
+    bool found_os_too_old = false;
+    bool false_win11_note = false;
+    for (const auto& d : rep_w81.items) {
+        if (d.code == "OS_TOO_OLD") {
+            found_os_too_old = true;
+            EXPECT(d.severity == cpl::conflicts::Severity::Error);
+            EXPECT(d.message.find("8.1") != std::string::npos);
+            EXPECT(d.message.find("1.7.3") != std::string::npos);
+        }
+        if (d.code == "WIN11_CLASSIC_TASKBAR_NOTE" || d.code == "COMPANION_CONTROL_PANEL_REVIVAL" ||
+            d.code == "BUILD_TOO_OLD" || d.code == "TARGET_WIN11_23H2") {
+            false_win11_note = true;
+        }
+    }
+    EXPECT(found_os_too_old);
+    EXPECT(!false_win11_note);
+
+    // Every catalog mod produces a clean warning badge on Windows 8.1 without crashing
+    for (const auto& m : cpl::catalog::get_catalog()) {
+        cpl::conflicts::Severity sv = cpl::conflicts::Severity::Info;
+        std::string b = cpl::conflicts::mod_warning_badge(m, rep_w81, inst, cpl::i18n::Lang::EN, sv);
+        EXPECT(!b.empty());
+    }
 }
 
 void test_planner_non_overwrite_and_scripts() {

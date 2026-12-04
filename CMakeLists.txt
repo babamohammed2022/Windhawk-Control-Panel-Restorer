@@ -5,6 +5,12 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Link the MSVC runtime statically so release executables run standalone on
+# Windows 8.1/10/11 without requiring a separate VC++ Redistributable install.
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 # Platform-independent core library (builds on Windows AND Linux for unit tests)
 add_library(cpl_core STATIC
     src/core/json_lite.cpp
@@ -64,7 +70,10 @@ if(WIN32)
         user32
         gdi32
     )
-    target_compile_definitions(WindhawkControlPanelRestorer PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
+    target_compile_definitions(WindhawkControlPanelRestorer PRIVATE
+        UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN
+        _WIN32_WINNT=0x0603 WINVER=0x0603
+    )
 
     if(MSVC)
         target_compile_options(WindhawkControlPanelRestorer PRIVATE /W4 /utf-8)

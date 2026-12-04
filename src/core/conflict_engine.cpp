@@ -35,6 +35,37 @@ bool has_svchost_excluded(const cli::InstalledModState& st) {
 
 } // namespace
 
+std::string HostEnvironment::short_os_label() const {
+    if (build == 0) {
+        return display_os.empty() ? "Windows" : display_os;
+    }
+    if (major >= 10) {
+        if (is_server) {
+            const char* srv = build >= 26100 ? "Win Server 2025"
+                            : build >= 20348 ? "Win Server 2022"
+                            : build >= 17763 ? "Win Server 2019"
+                                             : "Win Server 2016";
+            return std::string(srv) + " · " + std::to_string(build);
+        }
+        return std::string(build >= 22000 ? "Windows 11" : "Windows 10") +
+               " · build " + std::to_string(build);
+    }
+    if (major == 6 && minor == 3) {
+        return std::string(is_server ? "Win Server 2012 R2" : "Windows 8.1") +
+               (is_server ? " · " : " · build ") + std::to_string(build);
+    }
+    if (major == 6 && minor == 2) {
+        return std::string(is_server ? "Win Server 2012" : "Windows 8") +
+               (is_server ? " · " : " · build ") + std::to_string(build);
+    }
+    if (major == 6 && minor == 1) {
+        return std::string(is_server ? "Win Server 2008 R2" : "Windows 7") +
+               (is_server ? " · " : " · build ") + std::to_string(build);
+    }
+    return "Windows " + std::to_string(major) + "." + std::to_string(minor) +
+           " · " + std::to_string(build);
+}
+
 AnalysisReport analyze_selection(
     const std::set<std::string>& selected_ids,
     const std::map<std::string, cli::InstalledModState>& installed_mods,
@@ -60,13 +91,18 @@ AnalysisReport analyze_selection(
 
     // 1. Platform-wide Windhawk 2.0 checks
     if (!host.is_win10_or_newer()) {
+        std::string msg_it = host.is_win81()
+            ? "Windhawk 2.0 (con windhawk-cli.exe) richiede Windows 10 o successivo (64-bit) e non supporta Windows 8.1. L'app resta utilizzabile in modalità compatibilità per consultare il catalogo, aprire le applet di sistema o aprire le pagine delle mod da installare manualmente su Windhawk 1.7.3."
+            : "Windhawk 2.0 richiede Windows 10 o successivo (64-bit). Il supporto a Windows 7/8/8.1 è stato rimosso; su questo sistema puoi usare l'app in modalità consultazione e installare eventuali mod compatibili manualmente tramite Windhawk 1.7.3.";
+        std::string msg_en = host.is_win81()
+            ? "Windhawk 2.0 (including windhawk-cli.exe) requires 64-bit Windows 10 or newer and does not support Windows 8.1. This application stays safe in compatibility browsing mode so you can inspect the catalog, launch existing applets, or open mod pages for manual installation in Windhawk 1.7.3."
+            : "Windhawk 2.0 requires 64-bit Windows 10 or newer. Support for Windows 7/8/8.1 was dropped; on this OS you can browse the catalog safely and install any compatible mods manually through Windhawk 1.7.3.";
         push_diag(r, {
             Severity::Error,
             "OS_TOO_OLD",
             {},
             it ? "Sistema operativo non supportato da Windhawk 2.0" : "OS unsupported by Windhawk 2.0",
-            it ? "Windhawk 2.0 richiede Windows 10 o successivo (64-bit). Il supporto a Windows 7/8/8.1 è stato rimosso."
-               : "Windhawk 2.0 requires Windows 10 or newer (64-bit). Windows 7/8/8.1 support was dropped.",
+            it ? msg_it : msg_en,
             ""
         });
     }
