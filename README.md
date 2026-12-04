@@ -119,7 +119,7 @@ These optional mods are never selected by automatic presets, so you can enable t
 - The application delegates all mod actions to `windhawk-cli.exe` and never patches Windows files on disk.
 - Some third-party mods fetch original Microsoft binaries from Microsoft's public symbol server on first use and keep them in their own private Windhawk cache; read each mod's description inside the app before enabling it.
 - You can pause or uninstall any mod directly from the right-hand detail panel, or restore an earlier backup from **Restore backup...** in the sidebar.
-- Additional CLI protocol notes are available in [docs/CLI_VERIFICATION.md](docs/CLI_VERIFICATION.md), and contribution guidelines are listed in [CONTRIBUTING.md](CONTRIBUTING.md).
+- Additional CLI protocol notes are available in [docs/CLI_VERIFICATION.md](docs/CLI_VERIFICATION.md), full test results and evidence are archived in [docs/TEST_REPORT.md](docs/TEST_REPORT.md), and contribution guidelines are listed in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 

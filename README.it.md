@@ -119,7 +119,7 @@ Queste mod opzionali non vengono mai incluse nei preset automatici e possono ess
 - Il programma affida tutte le operazioni a `windhawk-cli.exe` e non modifica mai i file di sistema su disco.
 - Alcune mod scaricano al primo avvio i componenti originali dal server simboli pubblico di Microsoft salvandoli nella propria cache locale di Windhawk; conviene leggere la descrizione di ogni mod nell'app prima di attivarla.
 - Puoi mettere in pausa o disinstallare ogni mod dal pannello laterale destro, oppure ripristinare una configurazione precedente da **Ripristina backup...**.
-- I dettagli tecnici sul protocollo CLI si trovano in [docs/CLI_VERIFICATION.md](docs/CLI_VERIFICATION.md), mentre le indicazioni per contribuire sono in [CONTRIBUTING.md](CONTRIBUTING.md).
+- I dettagli tecnici sul protocollo CLI si trovano in [docs/CLI_VERIFICATION.md](docs/CLI_VERIFICATION.md), il report completo dei test con le relative prove è archiviato in [docs/TEST_REPORT.md](docs/TEST_REPORT.md), mentre le indicazioni per contribuire sono in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 

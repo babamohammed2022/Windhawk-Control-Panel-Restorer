@@ -1,0 +1,48 @@
+# Verification Log — Windhawk Control Panel Restorer
+Date: 2026-12-04 (Europe/Rome)
+Binary release tag (unchanged): v1.0.2 -> 8c8a1c4
+Binary size (bytes): 3584098
+
+## 1. SHA-256 Checksum
+WindhawkControlPanelRestorer.exe: OK
+08e8bf11e6f23670414e4e68cb4bf5694249b30a2ee242a2dda85fa25d934d74  WindhawkControlPanelRestorer.exe
+
+## 2. Native Linux Unit Tests (./out-mingw/tests_unit_linux)
+Core unit tests: 282 passed, 0 failed.
+
+## 3. GDI+ Icon Migration Check (DrawIconEx occurrences in src/ui/)
+DrawIconEx matches in src/ui/: 0
+
+## 4. PE Import Table (objdump -p out-mingw/WindhawkControlPanelRestorer.exe)
+DLL Name: ADVAPI32.dll
+DLL Name: bcrypt.dll
+DLL Name: COMCTL32.dll
+DLL Name: comdlg32.dll
+DLL Name: GDI32.dll
+DLL Name: gdiplus.dll
+DLL Name: KERNEL32.dll
+DLL Name: MSIMG32.dll
+DLL Name: msvcrt.dll
+DLL Name: ole32.dll
+DLL Name: SHELL32.dll
+DLL Name: USER32.dll
+DLL Name: VERSION.dll
+DLL Name: WINHTTP.dll
+
+## 5. Structured Exception Handling (SEH) Symbol Check
+__C_specific_handler matches: 1
+
+## 6. Embedded Screenshot Inventory (docs/screenshots/)
+130c0a16c85471427496311ed68742e8c53f9dfffad53d3e1293cffb3a83634f  main-en.png
+892869fca630fc0319b2ce39c8460ee63fb8a7e8f8c9d02844ec852bf58550ca  main-it.png
+5706c8395326419d4f4c7cbf466bfc53314755a9bc180e82c4cb032b7f71ec20  win7-biometric.png
+e16fe6a9711ae033d6dbb2119a6f85125e99e49fcd7ca7461e9f697bd1abae3a  win7-control-panel-items.png
+b83e18cbb130c3b7adfd9d52829bca81cc60c8827a51c5163e726cdd47b1e332  win7-default-programs.png
+8d9e9220f360eedc931a926c16f199d2752b7988559959f2e6233e6b7564edaf  win7-display.png
+ed78b22c19c43185177ca06937fe94442be60cc721956e359959c517b60e5cba  win7-language.png
+7fc1691b19ac7173c5d5fc83b309dcb5f57ab528e09c56c5557ff100a9205162  win7-location.png
+d7d6e4dad1e9f01c0c598547dd6a53dc31355980e9724a59652ecba45c762d75  win7-personalization.png
+6ae1b2f8a2e0c793cd3b5be9446d2858ee0dd59deabec72122dfeddc8b7a7fa6  win7-set-default-programs.png
+5310e94f61820072efc927cfa8b52826ede321ae6d38bbef82cb38e41554d9b0  win7-usercpl.png
+f93acd2895dc4c6e21c555aa23ccc8c9400b7b3e5148b8ee246f3f9f990d0f3a  win7-windows-update.png
+65a024c5dd626295c293fcfb409324bdf5521e093d1a4bc9fa8259bcf1e60cb8  windows-real-applet.png
