@@ -7,7 +7,7 @@
 [![Tested on: Windows Server 2025](https://img.shields.io/badge/Tested%20on-Windows%20Server%202025-2ea44f.svg)](#screenshots)
 [![Language: C++17](https://img.shields.io/badge/Language-C%2B%2B17-00599C.svg)](#building-from-source)
 
-This repository contains **Windhawk Control Panel Restorer**, a lightweight desktop tool for Windows 10 and Windows 11 that helps you restore classic Windows 7 and Windows 8 Control Panel pages through [Windhawk 2.0](https://windhawk.net/). The application provides a native bilingual interface (English and Italian) styled after the classic Windows 7 Control Panel, and it renders all embedded icons with GDI+ for crisp scaling. Every installation, update, backup, and removal runs through the official `windhawk-cli.exe` tool without modifying Windows system files.
+This repository contains **Windhawk Control Panel Restorer**, a lightweight desktop tool for Windows 10 and Windows 11 that helps restore classic Windows 7 and Windows 8 Control Panel pages using [Windhawk 2.0](https://windhawk.net/). The application has a native bilingual interface (English and Italian=. Every installation, update, backup, and removal runs through the official `windhawk-cli.exe` tool without modifying Windows system files.
 
 ---
 
